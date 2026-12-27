@@ -1,0 +1,58 @@
+import { test, expect } from '@playwright/test'
+
+// Only run against a disposable Gateway. The backend keeps soft-deleted names.
+test.skip(process.env.PLAYWRIGHT_ROOM_TYPE_WRITES !== '1' || process.env.PLAYWRIGHT_DIST === '1',
+  'Requires an isolated Gateway and an admin test account')
+
+test('live Gateway creates, loads, edits and deletes a room type through the admin UI', async ({ page }) => {
+  const email = process.env.PLAYWRIGHT_ADMIN_EMAIL
+  const password = process.env.PLAYWRIGHT_ADMIN_PASSWORD
+  if (!email || !password) throw new Error('Set PLAYWRIGHT_ADMIN_EMAIL and PLAYWRIGHT_ADMIN_PASSWORD')
+
+  const name = 'STUDIO ' + Date.now()
+  const row = page.locator('.room-types-table tbody tr').filter({ hasText: name })
+  const form = page.locator('.admin-modal')
+  const submit = form.locator('[type=submit]')
+  const field = (key: string) => form.locator('[name=' + key + ']')
+  const success = page.locator('.admin-success')
+  await page.goto('/admin/room-types')
+  await page.locator('[name=email]').fill(email)
+  await page.locator('[name=password]').fill(password)
+  await page.locator('[name=password]').press('Enter')
+  await expect(page.locator('h1')).toHaveText('Quản lý loại phòng')
+  await page.locator('.admin-heading .primary').click()
+  await submit.click()
+  await expect(form.locator('.field-error')).toHaveCount(3)
+  await field('name').fill(name.toLowerCase())
+  await field('capacity').fill('3')
+  await field('pricePerNight').fill('9999999999999999')
+  await field('amenities').fill('WiFi, TV')
+  await field('description').fill('Phòng có ban công')
+  await submit.click()
+  await expect(success).toContainText('Đã thêm')
+  await expect(row).toContainText('9.999.999.999.999.999')
+  await page.locator('.user-filter input').fill(name.toLowerCase())
+  await expect(page.locator('.room-types-table tbody tr')).toHaveCount(1)
+  await page.reload()
+  await row.getByRole('button', { name: 'Xem chi tiết ' + name }).click()
+  await expect(page.locator('.room-type-detail')).toContainText('Phòng có ban công')
+  await page.keyboard.press('Escape')
+  await row.getByRole('button', { name: 'Chỉnh sửa loại phòng ' + name }).click()
+  await expect(field('pricePerNight')).toHaveValue('9999999999999999')
+  await expect(field('amenities')).toHaveValue('WiFi, TV')
+  await field('pricePerNight').fill('1250000')
+  await submit.click()
+  await expect(success).toContainText('Đã cập nhật')
+  await expect(row).toContainText('1.250.000')
+
+  await page.setViewportSize({ width: 375, height: 812 })
+  await expect(page.locator('.admin-sidebar')).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await row.locator('.remove').click()
+  await expect(form).toContainText(name)
+  await form.getByRole('button', { name: 'Hủy' }).click()
+  await row.locator('.remove').click()
+  await form.locator('.danger').click()
+  await expect(success).toContainText('Đã xóa')
+  await expect(page.locator('.admin-empty')).toBeVisible()
+})

@@ -1,0 +1,127 @@
+.bookings-page { max-width: 982px; padding-block: clamp(22px, 3.6vw, 52px) clamp(58px, 7vw, 96px); }
+.stay-trail, .stay-title, .stay-finance, .stay-controls, .stay-receipt-title, .deposit-panel {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.stay-trail .text-action { font-size: 13px; color: var(--muted-text); gap: 6px; }
+.bookings-page h1 { margin: 14px 0 26px; font-size: clamp(31px, 3.4vw, 46px); }
+.stay-controls { border-bottom: 1px solid var(--color-line); margin-bottom: 23px; }
+.stay-controls nav, .stay-controls nav a, .stay-toggle, .stay-numbers, .stay-numbers span, .deposit-actions, .deposit-value,
+.stay-title a, .stay-dates, .stay-dates span, .stay-meta { display: flex; align-items: center; gap: 8px; }
+.stay-controls nav { gap: clamp(20px,3vw,38px); }
+.stay-controls nav a { color: var(--muted-text); font-size: 14px; font-weight: 500; padding-block: 16px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.stay-controls nav a[aria-current], .stay-controls nav a:hover { color: var(--gold-text); border-color: var(--color-accent); }
+.stay-filter { position: relative; }
+.stay-filter select { appearance: none; display: block; font: inherit; font-size: 13px; padding: 10px 36px 10px 14px; border: 1px solid var(--color-line); border-radius: 6px; background: white; }
+.stay-filter svg { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); pointer-events: none; }
+.booking-list { display: grid; gap: 18px; }
+.booking-list li, .stay-info { min-width: 0; }
+.stay-card {
+  --pad: clamp(17px, 2vw, 25px);
+  border-radius: 12px; background: white; border: 1px solid #e1ddd6;
+  box-shadow: 0 3px 12px #3d2c1008; overflow: hidden; font-size: 14px;
+}
+.booking-summary { display: grid; grid-template-columns: 148px minmax(0,1fr) auto; gap: 23px; align-items: center; padding: var(--pad); }
+.stay-photo { height: 105px; border-radius: 7px; background: var(--color-stone-soft); }
+.stay-title { justify-content: flex-start; flex-wrap: wrap; }
+.stay-title h2 { font-size: clamp(21px, 1.85vw, 27px); font-weight: 600; }
+.stay-title a { gap: 3px; }
+.stay-title a:hover, .stay-title a svg, .stay-dates svg { color: var(--gold-text); }
+.stay-state { background: #f2f1ef; color: #5f5c56; font-size: 12px; line-height: 1.5; font-weight: 550; padding: 4px 10px; border-radius: 30px; }
+.stay-state.is-CONFIRMED { background: #eaf4ef; color: #215f48; }
+.stay-state.is-CHECKED_IN { background: #eaf1f8; color: #305571; }
+.stay-state.is-PENDING { background: #fff3db; color: #81520c; }
+.stay-dates, .stay-meta { flex-wrap: wrap; color: var(--muted-text); }
+.stay-meta { overflow-wrap: anywhere; font-size: 12px; margin-top: 7px; }
+.stay-type { text-transform: capitalize; }
+.stay-meta > * + * { border-left: 1px solid #d8d3cb; padding-left: 9px; }
+.stay-dates { margin-top: 16px; gap: 8px 18px; font-size: 13px; color: #403c36; }
+.stay-price { text-align: right; }
+.stay-price span { display: block; color: var(--muted-text); font-size: 12px; margin-bottom: 4px; }
+.stay-price strong, .stay-numbers b, .deposit-value strong, .stay-breakdown dd { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stay-price strong { font-size: 19px; font-weight: 600; }
+.stay-finance, .deposit-panel, .stay-card > .stay-note {
+  border-top: 1px solid var(--color-line); background: #fbfaf8; padding: 12px var(--pad);
+  font-size: 13px; color: var(--muted-text);
+}
+.stay-numbers { flex-wrap: wrap; gap: 8px 26px; }
+.stay-numbers b { font-size: 14px; color: var(--color-primary); font-weight: 600; }
+.payment-summary.is-paid, .deposit-state.is-PAID { color: #23624a; }
+.payment-summary.is-due, .payment-summary.is-due b, .payment-summary.is-pending { color: #865718; }
+.payment-summary.is-review, .deposit-state:is(.is-FAILED,.is-REVIEW,.is-EXPIRED) { color: #9c3021; }
+.stay-toggle { flex-shrink: 0; justify-content: center; font-weight: 550; color: #634624; background: white; min-height: 37px; border-radius: 6px; border: 1px solid #ded2bf; padding: 8px 13px; }
+.stay-toggle:hover, .stay-toggle[aria-expanded=true] { background: #f5ecde; }
+.stay-toggle[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+.stay-more { display: flex; margin: 24px auto 0; }
+.stay-history .booking-summary { grid-template-columns: 48px minmax(0,1fr); gap: 16px; padding-block: 18px; }
+.stay-receipt-icon { color: var(--gold-text); background: #f7f2ea; width: 48px; height: 52px; display: grid; place-items: center; border-radius: 8px; }
+.stay-history .stay-info { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 15px; }
+.stay-history h2 { font-family: inherit; font-size: 16px; }
+.stay-history .stay-dates { grid-row: 1 / 3; grid-column: 2; margin-top: 0; }
+.stay-history .stay-meta { margin-top: 4px; }
+.stay-breakdown { padding: var(--pad); border-top: 1px solid var(--color-line); }
+.stay-receipt-title { margin-bottom: 14px; align-items: flex-start; }
+.stay-receipt-title h3 { font-size: 20px; margin-bottom: 4px; }
+.stay-receipt-title small { color: var(--muted-text); font-size: 12px; }
+.stay-receipt-title .text-action { flex-shrink: 0; font-size: 13px; }
+.stay-breakdown dl > div { display: flex; justify-content: space-between; gap: 14px; padding: 8px 0; }
+.stay-breakdown dt { overflow-wrap: anywhere; }
+.stay-breakdown .receipt-total, .stay-breakdown .receipt-due { border-top: 1px solid var(--color-line); margin-top: 6px; padding-top: 14px; font-weight: 600; }
+.stay-breakdown .stay-note { padding-block: 8px; color: var(--gold-text); }
+.deposit-panel { padding-block: 16px; }
+.deposit-info { line-height: 1.6; }
+.deposit-value { color: var(--color-primary); gap: 10px; margin-bottom: 2px; }
+.deposit-value strong { font-size: 15px; font-weight: 600; }
+.deposit-actions { flex-direction: column; align-items: flex-end; gap: 2px; }
+.deposit-panel button { flex-shrink: 0; }
+.deposit-panel .button { min-height: 42px; padding: 10px 18px; border-radius: 6px; white-space: nowrap; font-size: 13px; }
+.deposit-panel .text-action { font-size: 12px; min-height: 30px; }
+@media screen and (max-width: 930px) {
+  .booking-summary { grid-template-columns: 114px minmax(0,1fr); gap: 13px 18px; }
+  .stay-photo { height: 96px; }
+  .stay-price { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
+  .stay-price strong { font-size: 16px; }
+  .stay-price span { margin: 0; font-size: 13px; }
+  .stay-history .stay-info { display: block; }
+  .stay-history .stay-dates { margin-top: 8px; }
+}
+@media screen and (max-width: 730px) {
+  .bookings-page { width: calc(100% - 32px); }
+  .bookings-page h1 { margin-block: 12px 16px; }
+  .stay-controls { flex-wrap: wrap; margin-bottom: 12px; border-bottom: 0; }
+  .stay-controls nav { width: 100%; border-bottom: 1px solid var(--color-line); }
+  .stay-controls nav a { font-size: 13px; gap: 6px; padding-block: 12px; }
+  .stay-filter select { padding: 7px 25px 7px 0; border: 0; }
+  .stay-filter svg { right: 4px; }
+  .stay-card { --pad: 16px; }
+  .booking-list { gap: 14px; }
+  .booking-summary { grid-template-columns: 83px minmax(0,1fr); gap: 12px; }
+  .stay-photo { height: 82px; }
+  .stay-info { display: contents; }
+  .stay-photo { grid-row: 1 / 3; }
+  .stay-title { gap: 6px; align-self: end; }
+  .stay-meta { margin-top: 0; font-size: 11px; align-self: start; gap: 5px; }
+  .stay-meta > * + * { padding-left: 6px; }
+  .stay-state { font-size: 11px; padding: 3px 8px; }
+  .stay-dates { grid-column: 1 / -1; justify-content: space-between; margin-top: 4px; gap: 7px; font-size: 12px; }
+  .stay-dates span { gap: 5px; }
+  .stay-finance, .deposit-panel, .stay-receipt-title { flex-direction: column; align-items: stretch; }
+  .stay-numbers { display: grid; gap: 7px; }
+  .stay-numbers span, .deposit-value { justify-content: space-between; }
+  .stay-numbers .payment-summary.is-paid { justify-content: flex-start; }
+  .stay-toggle { min-height: 40px; }
+  .stay-history .booking-summary { grid-template-columns: 1fr; }
+  .stay-history .stay-receipt-icon { display: none; }
+  .stay-breakdown dl > div { font-size: 13px; }
+  .deposit-actions { align-items: stretch; }
+  .deposit-panel .button { padding-inline: 10px; white-space: normal; }
+  .stay-receipt-title small { overflow-wrap: anywhere; }
+}
+@media print {
+  #top:has(.booking-detail) > :not(main), .bookings-page:has(.booking-detail) > :not(.booking-detail),
+  .booking-detail :is(.stay-photo,.text-action) { display: none !important; }
+  #top:has(.booking-detail) .inner-page { padding-top: 0; }
+  .bookings-page { width: 100%; padding-block: 0; }
+  .booking-detail { border: 0; box-shadow: none; overflow: visible; }
+  .booking-detail .booking-summary { grid-template-columns: 1fr auto; }
+  .stay-breakdown dl > div { break-inside: avoid; }
+}

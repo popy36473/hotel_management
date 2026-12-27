@@ -1,0 +1,81 @@
+# IntelliJ HTTP Client. Chạy từ trên xuống sau khi dev.py báo Gateway ready.
+@base = http://127.0.0.1:8080/api
+
+### 1. Tạo tài khoản thử mới
+< {%
+  client.global.set("demoEmail", "demo-" + Date.now() + "@hotel.test");
+  client.global.set("demoPass", "Dev-" + request.variables.replaceIn("{{$uuid}}"));
+%}
+POST {{base}}/auth/register
+Content-Type: application/json
+
+{"email":"{{demoEmail}}","password":"{{demoPass}}"}
+
+### 2. Đăng nhập
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{"email":"{{demoEmail}}","password":"{{demoPass}}"}
+
+> {%
+  client.global.set("jwt", response.body.data.accessToken);
+  const now = new Date();
+  const date = d => new Date(now.getTime() - now.getTimezoneOffset()*60000 + d*86400000).toISOString().slice(0,10);
+  client.global.set("startDate",date(0));
+  client.global.set("endDate",date(2));
+%}
+
+### 3. Nếu 409, chờ Kafka tạo hồ sơ rồi gửi lại
+PUT {{base}}/guests/me
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+
+{"fullName":"Khách Demo","phone":"0000000000"}
+
+### 4. Tìm phòng
+GET {{base}}/availability/search?arrival={{startDate}}&departure={{endDate}}&capacity=2
+Authorization: Bearer {{jwt}}
+
+> {%
+  const room = response.body.data.find(r => r.roomNumber === "101");
+  client.assert(!!room, "Phòng 101 không còn trống");
+  client.global.set("roomId", room.id);
+%}
+
+### 5. Đặt phòng
+POST {{base}}/bookings
+Authorization: Bearer {{jwt}}
+Idempotency-Key: {{$uuid}}
+Content-Type: application/json
+
+{"stay":{"roomId":{{roomId}},"arrival":"{{startDate}}","departure":"{{endDate}}"}}
+
+> {% client.global.set("booking",response.body.data.id); %}
+
+### 6. Xem số tiền cọc sau khi Billing nhận booking.created. Không mở thanh toán thật khi chạy demo.
+GET {{base}}/payments/bookings/{{booking}}
+Authorization: Bearer {{jwt}}
+
+### Đơn giữ trạng thái PENDING đến khi webhook hợp lệ và Availability chốt phòng
+GET {{base}}/bookings/{{booking}}
+Authorization: Bearer {{jwt}}
+
+### 7. Hóa đơn
+GET {{base}}/invoices/booking/{{booking}}
+Authorization: Bearer {{jwt}}
+
+### 8. Hủy phòng
+POST {{base}}/bookings/{{booking}}/cancel
+Authorization: Bearer {{jwt}}
+
+### 9. Xem thông báo
+GET {{base}}/notifications
+Authorization: Bearer {{jwt}}
+
+### Thử lọc phòng sau khi đăng nhập. Dữ liệu mẫu chỉ trả phòng 102.
+GET {{base}}/rooms?maxPrice=400000
+Authorization: Bearer {{jwt}}
+
+### Kiểm tra biên. Giá bằng mức tối đa vẫn hợp lệ.
+GET {{base}}/rooms?maxPrice=350000
+Authorization: Bearer {{jwt}}

@@ -1,0 +1,69 @@
+plugins {
+    id 'org.springframework.boot' version '3.5.7' apply false
+}
+subprojects {
+    apply plugin: 'java'
+    if (name != 'shared') apply plugin: 'org.springframework.boot'
+    group = 'vn.hotel'
+    version = '0.1.0'
+    repositories { mavenCentral() }
+    java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.compilerArgs += '-parameters'
+    }
+    test { useJUnitPlatform() }
+    if (name != 'shared') jar { enabled = false }
+    dependencies {
+        implementation platform('org.springframework.boot:spring-boot-dependencies:3.5.7')
+        implementation platform('org.springframework.cloud:spring-cloud-dependencies:2025.0.0')
+        implementation 'org.springframework.boot:spring-boot-starter-actuator'
+        testImplementation 'org.springframework.boot:spring-boot-starter-test'
+        testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+        if (!(project.name in ['eureka-service','shared'])) {
+            implementation 'org.springframework.cloud:spring-cloud-starter-netflix-eureka-client'
+            implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
+        }
+        if (!(project.name in ['eureka-service','api-gateway'])) {
+            if (project.name != 'shared') {
+                implementation project(':shared')
+                implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+                compileOnly 'org.projectlombok:lombok:1.18.42'
+                annotationProcessor 'org.projectlombok:lombok:1.18.42'
+                implementation 'org.mapstruct:mapstruct:1.6.3'
+                annotationProcessor 'org.projectlombok:lombok-mapstruct-binding:0.2.0'
+                annotationProcessor 'org.mapstruct:mapstruct-processor:1.6.3'
+            }
+            implementation 'org.springframework.boot:spring-boot-starter-web'
+            implementation 'org.springframework.boot:spring-boot-starter-validation'
+            implementation 'org.springframework.boot:spring-boot-starter-jdbc'
+            implementation 'org.flywaydb:flyway-core'
+            runtimeOnly 'org.flywaydb:flyway-database-postgresql'
+            runtimeOnly 'org.postgresql:postgresql'
+            runtimeOnly 'com.h2database:h2'
+            implementation 'org.springframework.kafka:spring-kafka'
+        }
+    }
+}
+
+// Development-only broker. No extra application module.
+repositories { mavenCentral() }
+configurations {
+    localKafka {
+        attributes {
+            attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling, Bundling.EXTERNAL))
+            attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_RUNTIME))
+            attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category, Category.LIBRARY))
+        }
+    }
+}
+dependencies {
+    localKafka 'org.apache.kafka:kafka_2.13:3.9.1'
+    localKafka 'org.slf4j:slf4j-simple:1.7.36'
+}
+tasks.register('prepareDev', Sync) {
+
+    from configurations.localKafka
+    into layout.buildDirectory.dir('broker')
+    dependsOn subprojects.findAll { it.name != 'shared' }.collect { it.tasks.named('bootJar') }
+}

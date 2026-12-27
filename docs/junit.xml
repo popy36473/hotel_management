@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites><testsuite name="vn.hotel.hotel.service.RoomServiceImplTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-23T02:51:31.159Z" time="0.04">
+  <properties />
+  <testcase name="includesRoomAtExactLimit()" classname="vn.hotel.hotel.service.RoomServiceImplTest" time="0.03" />
+  <testcase name="noLimitReturnsAllActiveRooms()" classname="vn.hotel.hotel.service.RoomServiceImplTest" time="0.002" />
+  <testcase name="rejectsNegativePriceBeforeQuery()" classname="vn.hotel.hotel.service.RoomServiceImplTest" time="0.004" />
+  </testsuite><testsuite name="vn.hotel.shared.StayTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-23T02:51:36.240Z" time="0.025">
+  <properties />
+  <testcase name="rejectsOverflow()" classname="vn.hotel.shared.StayTest" time="0.018" />
+  <testcase name="leapDayAndExclusiveDeparture()" classname="vn.hotel.shared.StayTest" time="0.002" />
+  <testcase name="invalidDates()" classname="vn.hotel.shared.StayTest" time="0.002" />
+  </testsuite><testsuite name="vn.hotel.booking.service.BookingServiceImplTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-23T02:51:13.029Z" time="0.098">
+  <properties />
+  <testcase name="cannotCancelAnotherGuestsBooking()" classname="vn.hotel.booking.service.BookingServiceImplTest" time="0.071" />
+  <testcase name="cannotCancelAfterCheckIn()" classname="vn.hotel.booking.service.BookingServiceImplTest" time="0.005" />
+  <testcase name="cancellationReleasesRoomExactlyOnce()" classname="vn.hotel.booking.service.BookingServiceImplTest" time="0.011" />
+  </testsuite></testsuites>

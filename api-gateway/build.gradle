@@ -1,0 +1,7 @@
+// Common conventions are inherited from the root build.
+dependencies {
+    // Only the response contract is needed on the reactive classpath.
+    implementation(project(':shared')) { transitive = false }
+    implementation 'org.springframework.cloud:spring-cloud-starter-gateway-server-webflux'
+    implementation 'org.springframework.cloud:spring-cloud-starter-loadbalancer'
+}

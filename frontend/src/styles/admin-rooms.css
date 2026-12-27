@@ -1,0 +1,69 @@
+.inventory-panel { container-type: inline-size; }
+.inventory-filter .role-filter { width: 180px; }
+.inventory-filter select, .inventory-form select { text-overflow: ellipsis; }
+.inventory-table :is(th, td) { padding-inline: 9px; }
+.inventory-table :is(th, td):first-child { width: 70px; padding-left: 22px; }
+.inventory-table :is(th, td):nth-child(2) { width: 11%; }
+.inventory-table :is(th, td):nth-child(3) { width: 7%; }
+.inventory-table :is(th, td):nth-child(5) { width: 100px; }
+.inventory-table :is(th, td):nth-child(6) { width: 16%; }
+.inventory-table :is(th, td):nth-child(7) { width: 144px; }
+.inventory-table :is(th, td):last-child { width: 150px; padding-right: 22px; text-align: right; }
+.inventory-table td:nth-child(2) { font-weight: 620; }
+.inventory-table td:nth-child(6) { font-variant-numeric: tabular-nums; }
+.inventory-table td:is(:nth-child(2), :nth-child(3), :nth-child(6)) span { display: none; }
+.inventory-status {
+  display: inline-block;
+  padding: 4px 9px;
+  font-size: 12px;
+  font-weight: 550;
+  border-radius: 5px;
+  background: #eef1f4;
+  color: #515c69;
+}
+.inventory-status.status-ACTIVE { background: #eaf4ef; color: #326450; }
+.inventory-status.status-CLEANING { background: #edf3fc; color: #365a90; }
+.inventory-status.status-MAINTENANCE { background: #fbf1e1; color: #865a1c; }
+.inventory-detail dt:first-child { margin-top: 0; }
+.inventory-detail dd { white-space: pre-wrap; }
+.inventory-fields { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
+.inventory-form .auth-field label span { color: #a02d1d; }
+.inventory-form :is(select, textarea) { width: 100%; padding: 9px 12px; outline: none; }
+.inventory-form textarea { min-height: 68px; resize: vertical; }
+.inventory-form select { height: 44px; background: transparent; }
+.inventory-form .auth-control:has(:disabled) { background: #f5f6f8; color: #686d76; }
+.inventory-rate { padding: 9px 12px; background: #faf6ef; border-radius: 6px; font-size: 13px; color: #79562d; }
+.inventory-hint { margin-top: 6px; font-size: 12px; color: #656b74; }
+
+@container (max-width: 900px) {
+  .inventory-filter { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 14px; }
+  .inventory-filter .ant-input-affix-wrapper { grid-column: span 2; max-width: 100%; }
+  .inventory-filter .role-filter { width: 100%; min-width: 0; }
+  .inventory-filter .admin-btn { grid-area: 3 / 2; }
+  .inventory-filter .clear-filters { justify-self: start; }
+  .inventory-table, .inventory-table thead, .inventory-table tbody { display: block; }
+  .inventory-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(118px, 45%);
+    align-items: center;
+    gap: 7px 12px;
+    border-top: 1px solid #eceef2;
+    padding: 14px;
+  }
+  .inventory-table tr :is(th, td):nth-child(n) { width: auto; border: 0; padding: 0; }
+  .inventory-table thead tr { background: #f9fafb; padding-block: 10px; }
+  .inventory-table th:not(:first-child, :last-child) { display: none; }
+  .inventory-table tr td:is(:nth-child(5), :nth-child(6), :nth-child(7)) { text-align: right; }
+  .inventory-table td:is(:nth-child(2), :nth-child(3), :nth-child(6)) span { display: inline; }
+  .inventory-table td:nth-child(2) { font-size: 15px; }
+  .inventory-table td:nth-child(5) { grid-area: 3 / 2; }
+  .inventory-table td:nth-child(7) { grid-area: 2 / 2; }
+  .inventory-table td:last-child { grid-area: 1 / 2; }
+}
+@container (max-width: 370px) {
+  .inventory-filter .role-filter { grid-column: span 2; }
+  .inventory-filter .admin-btn { grid-area: 4 / 2; }
+}
+@media (max-width: 480px) {
+  .inventory-fields { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}

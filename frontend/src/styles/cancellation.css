@@ -1,0 +1,10 @@
+.cancel-stay, .admin-btn.cancel-stay { color: #9b3e32; }
+.guest-cancel { display: block; background: none; border: none; cursor: pointer; font: inherit; font-size: .82rem; margin: .35rem 1.25rem .6rem auto; padding: .4rem; }
+.guest-cancel:hover { text-decoration: underline; }
+.cancel-field { display: grid; gap: .45rem; margin: 1rem 0; font-weight: 600; }
+.cancel-failure { color: #a13730; }
+.stay-cancelled { font-size: .85rem; overflow-wrap: anywhere; color: #655c50; }
+.stay-card .stay-cancelled { padding: .75rem 1.3rem; }
+.payment-summary.is-refundPending { color: #91451c; }
+.payment-summary.is-refunded, .bill-tag.is-REFUNDED { color: #17634f; }
+@media print { .cancel-stay { display: none; } }

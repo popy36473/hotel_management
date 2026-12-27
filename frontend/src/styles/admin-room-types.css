@@ -1,0 +1,50 @@
+.room-types-panel { container-type: inline-size; }
+.room-types-table :is(th, td) { padding-inline: 10px; }
+.room-types-table :is(th, td):first-child { width: 76px; padding-left: 22px; }
+.room-types-table :is(th, td):nth-child(2) { width: 16%; }
+.room-types-table :is(th, td):nth-child(3) { width: 100px; }
+.room-types-table :is(th, td):nth-child(4) { width: max(130px, 15%); }
+.room-types-table :is(th, td):last-child { width: 150px; padding-right: 22px; text-align: right; }
+.room-types-table td:nth-child(2) { font-weight: 600; }
+.room-types-table td:nth-child(4) { font-weight: 550; font-variant-numeric: tabular-nums; }
+.room-types-table td:nth-child(4) span { display: none; }
+.room-types-table td[data-label] span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: #535b66;
+  line-height: 1.6;
+}
+.room-type-detail dt:first-child { margin-top: 0; }
+.room-type-detail dd { white-space: pre-wrap; }
+.room-type-numbers { display: grid; grid-template-columns: 2fr 3fr; gap: 16px; }
+.room-type-form .auth-field { min-width: 0; }
+.room-type-form .auth-field label span { color: #a02d1d; }
+.room-type-form textarea { width: 100%; min-height: 68px; padding: 9px 12px; resize: vertical; outline: none; }
+
+@container (max-width: 810px) {
+  .room-types-table, .room-types-table thead, .room-types-table tbody { display: block; }
+  .room-types-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 14px;
+    border-top: 1px solid #eceef2;
+  }
+  .room-types-table tr :is(th, td):nth-child(n) { padding: 0; width: auto; border: 0; }
+  .room-types-table thead tr { background: #f9fafb; padding-block: 10px; }
+  .room-types-table th:not(:first-child, :last-child) { display: none; }
+  .room-types-table td:first-child { grid-area: 1 / 1; }
+  .room-types-table td:last-child { grid-area: 1 / 2; }
+  .room-types-table td:nth-child(2) { grid-column: span 2; font-size: 15px; }
+  .room-types-table td:nth-child(4) { text-align: right; max-width: 52cqw; }
+  .room-types-table td:nth-child(4) span { display: inline; color: #686d76; font-weight: 400; margin-left: 4px; }
+  .room-types-table td[data-label] { grid-column: span 2; display: flex; gap: 10px; font-size: 13px; }
+  .room-types-table td[data-label]::before { content: attr(data-label); flex: 0 0 78px; color: #686d76; }
+}
+@media (max-width: 480px) {
+  .room-type-numbers { grid-template-columns: minmax(0, 1fr); }
+  .room-type-form .admin-modal-actions .admin-btn { padding-inline: 12px; }
+}

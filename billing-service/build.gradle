@@ -1,0 +1,5 @@
+// Common conventions are inherited from the root build.
+dependencies {
+    implementation 'org.springframework.cloud:spring-cloud-starter-openfeign'
+    implementation 'vn.payos:payos-java:2.0.1'
+}

@@ -1,0 +1,4 @@
+// Common conventions are inherited from the root build.
+dependencies {
+    implementation 'org.springframework.cloud:spring-cloud-starter-openfeign'
+}

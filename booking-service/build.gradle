@@ -1,0 +1,25 @@
+// Common conventions are inherited from the root build.
+dependencies {
+    implementation 'org.springframework.cloud:spring-cloud-starter-openfeign'
+}
+
+// Only the in-process flow test sees the other services' classes. Never merge their
+// application.properties or their identically named Flyway migrations into this application.
+sourceSets {
+    integrationTest {
+        compileClasspath += sourceSets.main.output + configurations.testCompileClasspath
+        runtimeClasspath += sourceSets.main.output + configurations.testRuntimeClasspath
+    }
+}
+dependencies {
+    ['hotel', 'availability', 'billing'].each { service ->
+        integrationTestImplementation files(project(":${service}-service").sourceSets.main.output.classesDirs)
+    }
+}
+tasks.register('integrationTest', Test) {
+    testClassesDirs = sourceSets.integrationTest.output.classesDirs
+    classpath = sourceSets.integrationTest.runtimeClasspath
+    useJUnitPlatform()
+    shouldRunAfter test
+}
+check.dependsOn integrationTest

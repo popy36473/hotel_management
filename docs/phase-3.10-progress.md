@@ -1,0 +1,14 @@
+# Giai đoạn 3.10 · Hủy phòng, hoàn tiền và đối soát payOS
+
+- Bắt đầu từ mã 3.9 hiện có. Booking dùng khóa đơn và sự kiện booking.cancelled. Billing có cọc REVIEW, hóa đơn REFUND_PENDING, giao dịch ngoại lệ payment_reviews và số tiền refunded nhưng chưa có quy trình xử lý.
+- Phạm vi gồm hủy trước nhận phòng, xác nhận hoàn có chứng từ, xử lý giao dịch đã được backend xác minh, lịch sử và báo cáo. Không chạy chuyển tiền hoặc gọi payOS thật trong quá trình phát triển. Chưa có chính sách phạt hủy, không tự trừ phí. ADMIN ghi nhận việc đã hoàn bên ngoài ứng dụng bằng tiền mặt hoặc chuyển khoản.
+- Môi trường local giữ nguyên các service do người dùng chạy. Chỉ test H2, mock và Playwright dùng dist.
+- Booking thêm V7, Cancellation, sửa Booking, BookingResponse, BookingController, BookingService, BookingServiceImpl và BookingServiceImplTest. Trạng thái khách đã xem phải còn khớp, lưu lý do và người hủy một lần. Giữ tương thích lời gọi cũ không body, giữ sự kiện hủy và giải phóng phòng.
+
+- Booking test và build JDK 21 offline đạt 27/27. Billing thêm V10__reconciliation.sql, ReconciliationController và ReconciliationService. Sổ invoice_resolutions lưu quyết định, mã chứng từ, phương thức, nhân viên, thời gian, mã yêu cầu và nguồn giao dịch. Tách tiền đã ghi có khỏi tiền ngoài hóa đơn và bảo toàn tổng thu gốc.
+- Mã payOS nhận giao dịch qua webhook hiện có. Tra cứu qua SDK để kiểm tra tham chiếu. Không xác nhận thanh toán bằng URL hoặc bằng riêng trạng thái link. Đang kiểm thử các trường hợp trễ, lặp, lệch số tiền, hoàn cọc và phân quyền.
+
+- Billing test và build offline đạt 40/40 trên H2. Giữ khóa ngoại payment_reviews cho tiền cuối kỳ, thêm deposit_reviews cho cọc sai số hoặc chuyển thêm. Các test gồm hoàn cọc, giao dịch trễ, hoàn tiền sau khi đã thu tiền mặt, đối chiếu tham chiếu, quyền ADMIN và số thu ròng. Sửa Deposit, DepositRepository, DepositService, DepositJobs, FinalPaymentService, PaymentProvider, PayOSProvider, InvoiceMapper, InvoiceAnalyticsRepository và DTO thống kê, DepositTest và InvoiceAnalyticsApiTest.
+
+- Frontend đã thêm CancelBooking, trạng thái hoàn trên BookingPage, StayInvoice, InvoicePage, Settlement, quyền và đường dẫn trong session, App, authRoutes, AdminHeader, AdminSidebar. Thêm ReconciliationPage, ResolutionDialog, dịch vụ reconciliation, bộ lọc mã đặt phòng, QR, chứng từ và lịch sử ADMIN. Bổ sung số hoàn và thu ròng cho Metrics, cập nhật analyticsService, bookingService, invoice, settlement, json, bản dịch vi/en và CSS. Đang kiểm thử các luồng giao diện bằng dữ liệu giả.
+- Lượt đầu frontend build, lint, Vitest 53/53 và 68/68 Playwright thành công. Bổ sung bảo vệ khi payOS báo đã nhận nhưng webhook chưa về. Cờ webhook_pending giữ QR cọc trong danh sách kể cả khi hết hạn, chặn mở link thu lại và chỉ xóa sau khi có thông tin hợp lệ. Bổ sung test quyền HTTP, quyền xem mã link và hai quản trị viên hoàn đồng thời. Đang chạy lại toàn bộ kiểm thử liên quan.

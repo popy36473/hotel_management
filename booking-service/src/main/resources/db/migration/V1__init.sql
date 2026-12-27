@@ -1,0 +1,1 @@
+create table bookings(id varchar(36) primary key,customer varchar(36),room_id varchar(36),arrival date,departure date,rate bigint,total bigint,state varchar(30),rev int,request_key varchar(100),created timestamp with time zone default current_timestamp,unique(customer,request_key));

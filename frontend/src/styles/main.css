@@ -1,0 +1,22 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter/index.css';
+@import '@fontsource-variable/playfair-display/wght.css';
+@import '@fontsource-variable/playfair-display/wght-italic.css';
+@import 'react-day-picker/style.css';
+@import './base.css';
+@import './layout.css';
+@import './home.css';
+@import './forms.css';
+@import './rooms.css';
+@import './auth.css';
+
+@theme static {
+  --font-sans: 'Inter Variable', Arial, sans-serif;
+  --font-display: 'Playfair Display Variable', Georgia, serif;
+  --color-primary: #171717;
+  --color-ink: #222;
+  --color-stone-soft: #f7f5f2;
+  --color-accent: #b89564;
+  --color-muted: #737373;
+  --color-line: #e8e5e0;
+}

@@ -1,0 +1,20 @@
+Java 21 · Gradle 8.14.3 · Linux · PostgreSQL 17 · Kafka KRaft
+BUILD SUCCESSFUL in 55s
+57 actionable tasks: 56 executed, 1 up-to-date
+
+JUnit · Bản giao
+vn.hotel.hotel.service.RoomServiceImplTest | tests 3 | failures 0 | errors 0
+vn.hotel.shared.StayTest | tests 3 | failures 0 | errors 0
+vn.hotel.booking.service.BookingServiceImplTest | tests 3 | failures 0 | errors 0
+
+Smoke test qua Gateway, 9 ứng dụng, PostgreSQL và Kafka chạy trực tiếp
+OK JWT, refresh rotation, guest event, access control
+OK room price limit, exact boundary and negative input
+OK overlapping requests: one 202, one 409. Idempotent retry + confirmation
+OK date change, invoice, cancellation, refund and release
+OK simulated failure and notification
+OK check-in, extra charges, check-out and settlement
+
+Bản sao riêng khi cố tình đổi <= thành <
+RoomServiceImplTest > includesRoomAtExactLimit() FAILED
+3 tests completed, 1 failed

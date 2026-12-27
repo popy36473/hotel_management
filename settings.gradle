@@ -1,0 +1,12 @@
+pluginManagement { repositories { mavenCentral() } }
+rootProject.name = 'hotel-management'
+include 'eureka-service'
+include 'api-gateway'
+include 'identity-service'
+include 'hotel-service'
+include 'guest-service'
+include 'availability-service'
+include 'booking-service'
+include 'billing-service'
+include 'notification-service'
+include 'shared'
