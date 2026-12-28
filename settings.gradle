@@ -1,4 +1,10 @@
-pluginManagement { repositories { mavenCentral() } }
+pluginManagement {
+    repositories {
+        mavenCentral()
+        // Nguồn dự phòng để Gradle tìm plugin Spring Boot.
+        gradlePluginPortal()
+    }
+}
 rootProject.name = 'hotel-management'
 include 'eureka-service'
 include 'api-gateway'
