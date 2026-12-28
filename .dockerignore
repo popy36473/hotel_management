@@ -1,0 +1,49 @@
+# Git
+.git
+.github
+.gitignore
+.gitattributes
+
+# IntelliJ & IDE
+.idea
+.run
+.vscode
+**/*.iml
+
+# Gradle cache & build
+**/.gradle
+**/build
+**/out
+
+# Frontend
+frontend/
+
+# Environment & Secrets
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.jks
+**/.ssh/
+config/hotel-dev/
+**/config/application.properties
+
+# Logs
+**/*.log
+**/logs/
+
+# Documentation
+docs/
+**/*.md
+
+# Development tools
+tools/
+**/__pycache__/
+**/*.py
+**/*.http
+
+# Operating System
+**/.DS_Store
+**/Thumbs.db
