@@ -55,7 +55,7 @@ public class PayOSProvider implements PaymentProvider {
     boolean settlement = orderCode >= 1_000_000_000_000_000L;
     String back = frontend + (settlement ? "/admin/invoices/" : "/bookings/") + UUID.fromString(bookingId);
     var request = CreatePaymentLinkRequest.builder()
-        .orderCode(orderCode).amount(amount).description(settlement ? "THANH TOAN PHONG" : "COC PHONG")
+        .orderCode(orderCode).amount(amount).description(settlement ? "TRA PHONG" : "COC PHONG")
         .returnUrl(back).cancelUrl(back).expiredAt(expiresAt).build();
     var response = client.paymentRequests().create(request);
     return new Link(response.getOrderCode(), response.getAmount(), response.getCurrency(),

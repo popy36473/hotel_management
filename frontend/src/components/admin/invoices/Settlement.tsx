@@ -14,6 +14,9 @@ type CashReview = { tendered: bigint; expected: bigint; change: bigint }
 type Action = 'payos' | 'status' | CashReview
 
 function paymentError(error: unknown) {
+  if (axios.isAxiosError(error) && error.response?.status === 422) {
+    return 'payOS từ chối tạo liên kết. Bạn có thể thử lại.'
+  }
   if (error instanceof ResubmitRequired) return 'Phiên đăng nhập vừa được làm mới. Kiểm tra trạng thái trước khi xác nhận lại.'
   if (axios.isAxiosError(error) && error.response?.status === 409) {
     return 'Số dư hoặc trạng thái hóa đơn đã thay đổi. Kiểm tra lại trước khi thu tiền.'
@@ -46,7 +49,7 @@ function Dialog({ bill, active, close }: Props & { close: () => void }) {
   const query = useQuery({
     queryKey, gcTime: 0, retry: false, refetchOnWindowFocus: false,
     queryFn: ({ signal }) => api.read(active && !!cache.getQueryData<Awaited<ReturnType<typeof api.read>>>(queryKey)?.pending, signal),
-    refetchInterval: q => active && !expired && q.state.data?.pending && !q.state.data.review ? 12000 : false,
+    refetchInterval: q => active && !expired && !q.state.error && q.state.data?.pending && !q.state.data.review ? 12000 : false,
   })
   const data = query.data
   const pending = data?.pending
@@ -61,7 +64,7 @@ function Dialog({ bill, active, close }: Props & { close: () => void }) {
       // Submit exactly the amounts shown in the confirmation, even after an async refresh.
       return api.post('cash', cashKey, { tendered: Number(action.tendered), expected: Number(action.expected) })
     },
-    onSuccess: result => cache.setQueryData(queryKey, result),
+    onSuccess: result => { cache.setQueryData(queryKey, result) },
     onError: () => { void query.refetch() },
     onSettled: () => {
       submitting.current = false
@@ -139,13 +142,15 @@ function Dialog({ bill, active, close }: Props & { close: () => void }) {
           : pending ? <>
             <strong>payOS · Hạn {date(pending.expiresAt * 1000)}</strong>
             {expired ? <p>Đã hết hạn. Kiểm tra trạng thái trước khi tạo mã khác.</p>
-              : pending.qr && pending.url ? <>
-                <QRCode value={pending.qr} size={210} />
+              : pending.url && !query.isError && !(mutation.isError && mutation.variables === 'status') ? <>
+                <QRCode value={pending.qr || pending.url} size={210} />
+                {!pending.qr && <small>Quét bằng camera để mở trang thanh toán payOS.</small>}
                 {/* Stay in the authenticated tab. A new noopener tab has no sessionStorage. */}
                 <a href={pending.url} target="_self" referrerPolicy="no-referrer">Mở trang thanh toán payOS</a>
               </> : <p>Đang xác minh liên kết. Không thu thêm tiền.</p>}
             <small>Chỉ ghi nhận sau khi máy chủ xác minh webhook payOS.</small>
-          </> : !!due && !data.frozen && !query.isError && !mutation.isError && <>
+          </> : !!due && !data.frozen && !query.isError && (!mutation.isError ||
+            (axios.isAxiosError(mutation.error) && mutation.error.response?.status === 422)) && <>
             <Segmented options={['Tiền mặt','QR payOS']} value={method} disabled={busy} onChange={setMethod} />
             {method === 'Tiền mặt' ? <>
               <label>Khách đưa (VNĐ)

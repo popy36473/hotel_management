@@ -552,6 +552,79 @@ class DepositTest {
     assertTrue(finals.freeze(id,100001));
   }
 
+  @Test
+  void remaining3500IsCreditedOnceOnlyAfterVerifiedWebhook() {
+    service.checkout(owner,id);
+    service.webhook("valid");
+    invoices.findById(id).orElseThrow().setRoomTotal(5000);
+    deposit.setAmount(1500);
+    var payments = new FinalPaymentService(invoices,deposits,db,payos,(booking,key) -> 5000L);
+    var webhook = new DepositService(invoices,deposits,payos,mock(Events.class),payments);
+    var order = payments.reserve(desk,id,"desk-3500");
+    assertEquals(3500,order.amount());
+    assertNotEquals(deposit.getOrderCode(),order.code());
+    when(payos.create(order.code(),3500,id,order.expiresAt())).thenReturn(
+        new PaymentProvider.Link(order.code(),3500,"VND","final3500","PENDING",URL,"qr3500"));
+    assertTrue(payments.issue(id,order));
+    assertNull(payments.reserve(desk,id,"another-key"));
+    assertEquals(3500,payments.status(desk,id,false).due());
+    when(payos.verify("signed")).thenReturn(
+        new PaymentProvider.Receipt(order.code(),3500,"VND","final3500","receipt3500",true));
+    webhook.webhook("signed");
+    webhook.webhook("signed");
+    var balance = payments.status(desk,id,false);
+    assertEquals(5000,balance.netPaid());
+    assertEquals(0,balance.due());
+    assertNull(balance.pending());
+  }
+
+  @Test
+  void rejectedLinkReleasesBalanceForNewRequestOnly() {
+    service.checkout(owner,id);
+    service.webhook("valid");
+    var order = finals.reserve(desk,id,"first-key");
+    when(payos.create(order.code(),70000,id,order.expiresAt()))
+        .thenThrow(vn.payos.exception.APIException.fromResponse(400,"01","invalid",null));
+    assertFalse(finals.issue(id,order));
+    assertNull(finals.status(desk,id,false).pending());
+    assertNull(finals.reserve(desk,id,"first-key"));
+    assertNotEquals(order.code(),finals.reserve(desk,id,"second-key").code());
+  }
+
+  @Test
+  void timeoutBlocksRetryAndRecoversExistingCheckout() {
+    service.checkout(owner,id);
+    service.webhook("valid");
+    var order = finals.reserve(desk,id,"first-key");
+    long code = order.code();
+    when(payos.create(code,70000,id,order.expiresAt()))
+        .thenThrow(new RuntimeException(new java.net.SocketTimeoutException()));
+    assertEquals(503,assertThrows(ResponseStatusException.class, () -> finals.issue(id,order))
+        .getStatusCode().value());
+    assertNull(finals.reserve(desk,id,"second-key"));
+    String link = "a".repeat(32);
+    when(payos.lookup(code)).thenReturn(new PaymentProvider.Remote(code,70001,link,"PENDING",0L),
+        new PaymentProvider.Remote(code,70000,link,"PENDING",0L));
+    assertEquals(409,assertThrows(ResponseStatusException.class, () -> finals.status(desk,id,true))
+        .getStatusCode().value());
+    assertEquals("https://pay.payos.vn/web/"+link,finals.status(desk,id,true).pending().url());
+    assertNull(finals.reserve(desk,id,"third-key"));
+    verify(payos).create(code,70000,id,order.expiresAt());
+  }
+
+  @Test
+  void missingOrderRequiresExpiryAndLookupBeforeRelease() {
+    service.checkout(owner,id);
+    service.webhook("valid");
+    var order = finals.reserve(desk,id,"first-key");
+    when(payos.lookup(order.code())).thenThrow(
+        vn.payos.exception.APIException.fromResponse(404,"01","missing",null));
+    assertThrows(ResponseStatusException.class, () -> finals.status(desk,id,true));
+    db.update("update final_payments set expires_at=1 where order_code=?",order.code());
+    assertNull(finals.status(desk,id,true).pending());
+    assertNotNull(finals.reserve(desk,id,"second-key"));
+  }
+
   private long qr() {
     service.checkout(owner,id);
     service.webhook("valid");
@@ -560,6 +633,8 @@ class DepositTest {
     when(payos.create(code,70000,id,order.expiresAt())).thenReturn(
         new PaymentProvider.Link(code,70000,"VND","qr","PENDING",URL,"test-qr"));
     finals.issue(id,order);
+    assertEquals("test-qr",finals.status(desk,id,false).pending().qr());
+    assertEquals(URL,finals.status(desk,id,false).pending().url());
     assertNull(finals.reserve(desk,id,"payos-key"));
     assertThrows(ResponseStatusException.class, () -> finals.cash(desk,id,"cash-key",70000,70000));
     assertThrows(ResponseStatusException.class, () -> billing.charge(desk,id,new ChargeRequest("Tea",10)));

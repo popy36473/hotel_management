@@ -19,6 +19,7 @@ import vn.hotel.billing.entity.*;
 import vn.hotel.billing.repository.*;
 
 @Service
+@lombok.extern.slf4j.Slf4j
 @Transactional
 @RequiredArgsConstructor
 public class FinalPaymentService {
@@ -110,7 +111,10 @@ public class FinalPaymentService {
     if (replay(id, key, "PAYOS", null, userId(user)) || bill.getPendingCode() != null) return null;
     if (!provider.configured()) throw new ResponseStatusException(SERVICE_UNAVAILABLE);
     long due = collectable(bill);
-    long code = db.queryForObject("select nextval('final_order')", Long.class);
+    // Independent databases may share a merchant account. Keep the final webhook
+    // namespace, JS safe integers and the unique constraint in final_payments.
+    long code = java.util.concurrent.ThreadLocalRandom.current()
+        .nextLong(2_000_000_000_000_000L, 9_007_199_254_740_992L);
     long expires = Instant.now().getEpochSecond() + 900;
     db.update("""
         insert into final_payments(id,booking_id,request_key,staff_id,method,amount,status,order_code,expires_at)
@@ -120,21 +124,50 @@ public class FinalPaymentService {
     return new Reservation(code, due, expires);
   }
 
-  public void issue(String id, Reservation order) {
+  private void logFailure(String operation, long code, RuntimeException error) {
+    var api = error instanceof vn.payos.exception.APIException e ? e : null;
+    log.warn("payOS final {} order={} error={} http={} providerCode={}", operation, code,
+        error.getClass().getSimpleName(), api == null ? null : api.getStatusCode().orElse(null),
+        api == null ? null : api.getErrorCode().filter(s -> s.matches("[0-9]{1,6}")).orElse(null));
+  }
+
+  private void fail(Invoice bill, long code) {
+    check(db.update("""
+        update final_payments set status='FAILED'
+        where booking_id=? and order_code=? and status='PENDING' and link_id is null
+        and payment_reference is null
+        """, bill.getBookingId(), code) == 1);
+    bill.setPendingCode(null);
+  }
+
+  public boolean issue(String id, Reservation order) {
     var bill = lock(id);
     check(Long.valueOf(order.code()).equals(bill.getPendingCode()));
+    PaymentProvider.Link link;
     try {
-      var link = provider.create(order.code(), order.amount(), id, order.expiresAt());
+      link = provider.create(order.code(), order.amount(), id, order.expiresAt());
+    } catch (RuntimeException error) {
+      logFailure("create", order.code(), error);
+      if (error instanceof vn.payos.exception.APIException api
+          && List.of(400,401,403,422).contains(api.getStatusCode().orElse(0))) {
+        fail(bill, order.code());
+        return false;
+      }
+      throw new ResponseStatusException(SERVICE_UNAVAILABLE);
+    }
+    try {
       URI url = URI.create(link.url());
       check("https".equals(url.getScheme()) && "pay.payos.vn".equalsIgnoreCase(url.getHost())
           && url.getUserInfo() == null && url.getPort() == -1 && !link.id().isBlank()
           && order.code() == link.code() && order.amount() == link.amount()
-          && "VND".equals(link.currency()) && "PENDING".equals(link.status()) && !link.qr().isBlank());
-      db.update("update final_payments set link_id=?,checkout_url=?,qr=? where order_code=?",
-          link.id(), link.url(), link.qr(), order.code());
+          && "VND".equals(link.currency()) && "PENDING".equals(link.status()));
     } catch (RuntimeException error) {
+      logFailure("validate-link", order.code(), error);
       throw new ResponseStatusException(SERVICE_UNAVAILABLE);
     }
+    db.update("update final_payments set link_id=?,checkout_url=?,qr=? where order_code=?",
+        link.id(), link.url(), link.qr(), order.code());
+    return true;
   }
 
   public void receive(PaymentProvider.Receipt r) {
@@ -192,22 +225,43 @@ public class FinalPaymentService {
     var bill = lock(id);
     if (refresh && !bill.isReviewing() && bill.getPendingCode() != null) {
       long code = bill.getPendingCode();
+      var row = db.queryForMap("select * from final_payments where order_code=?", code);
+      check(id.equals(row.get("booking_id")) && "PENDING".equals(row.get("status")));
       PaymentProvider.Remote remote;
       try {
         remote = provider.lookup(code);
       } catch (RuntimeException unavailable) {
+        logFailure("lookup", code, unavailable);
+        if (unavailable instanceof vn.payos.exception.NotFoundException missing
+            && missing.getErrorCode().isPresent() && row.get("link_id") == null
+            && (Long) row.get("expires_at") < Instant.now().getEpochSecond()) {
+          fail(bill, code);
+          return snapshot(bill);
+        }
         throw new ResponseStatusException(SERVICE_UNAVAILABLE);
       }
-      var row = db.queryForMap("select * from final_payments where order_code=?", code);
-      check(remote.code() == code && remote.id() != null
-          && (row.get("link_id") == null || remote.id().equals(row.get("link_id")))
-          && Long.valueOf(remote.amount()).equals(row.get("amount")));
+      boolean validId = remote.id() != null && !remote.id().isBlank()
+          && (row.get("link_id") == null || remote.id().equals(row.get("link_id")));
+      if (remote.code() != code || !validId || !Long.valueOf(remote.amount()).equals(row.get("amount"))) {
+        log.warn("payOS final lookup mismatch order={} returnedOrder={} linkMatches={} expected={} returned={}",
+            code, remote.code(), validId, row.get("amount"), remote.amount());
+        throw new ResponseStatusException(CONFLICT);
+      }
+      // Only recover an unbound link in the randomized namespace. Legacy
+      // sequence values can identify a different environment's payment.
+      if (row.get("link_id") == null && code >= 2_000_000_000_000_000L
+          && remote.id().matches("[a-fA-F0-9]{32}")) {
+        String url = "PENDING".equals(remote.status()) && Long.valueOf(0).equals(remote.received())
+            && remote.transfers().isEmpty() && (Long) row.get("expires_at") > Instant.now().getEpochSecond()
+            ? "https://pay.payos.vn/web/" + remote.id() : null;
+        db.update("update final_payments set link_id=?, checkout_url=? where order_code=?", remote.id(), url, code);
+      }
       // A provider lookup can stop display of a QR, but cannot post a receipt.
       if ("PAID".equals(remote.status()) || (remote.received() != null && remote.received() > 0)) {
         db.update("update final_payments set checkout_url=null, qr=null where order_code=?", code);
       }
       if (List.of("CANCELLED","EXPIRED","FAILED").contains(remote.status())
-          && Long.valueOf(0).equals(remote.received())) {
+          && Long.valueOf(0).equals(remote.received()) && remote.transfers().isEmpty()) {
         db.update("update final_payments set status=? where order_code=?", remote.status(), code);
         bill.setPendingCode(null);
       }

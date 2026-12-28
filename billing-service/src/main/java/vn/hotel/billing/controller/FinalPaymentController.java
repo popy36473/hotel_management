@@ -43,7 +43,11 @@ public class FinalPaymentController {
   public ResponseEntity<ApiResponse<Balance>> link(@AuthenticationPrincipal Jwt user, @PathVariable String id,
       @RequestHeader("Idempotency-Key") String key) {
     var order = payments.reserve(user,id,key);
-    if (order != null) payments.issue(id,order);
+    if (order != null && !payments.issue(id,order)) {
+      // Report rejection only after the failed reservation has committed.
+      throw new org.springframework.web.server.ResponseStatusException(
+          org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY);
+    }
     return balance(user,id);
   }
 
