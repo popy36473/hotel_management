@@ -1,19 +1,150 @@
-name: Hotel CI
+name: CI - Continuous Integration
 
-# Kiểm tra PR vào main và kiểm tra lại khi main nhận code.
 on:
   pull_request:
-    branches: [main]
+    branches: [main, master]
   push:
-    branches: [main]
+    branches: [main, master]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# Thay lượt kiểm tra cũ của cùng PR khi có commit mới.
+concurrency:
+  group: hotel-ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      publish: ${{ github.event_name == 'push' && github.ref_name == github.event.repository.default_branch }}
+      gradle: ${{ steps.plan.outputs.gradle }}
+      frontend: ${{ steps.plan.outputs.frontend }}
+      compose: ${{ steps.plan.outputs.compose }}
+      images: ${{ steps.plan.outputs.images }}
+    steps:
+      - name: Check GHCR secret before release builds
+        if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+        env:
+          HAS_TOKEN: ${{ secrets.GHCR_TOKEN != '' }}
+        run: |
+          if [[ "$HAS_TOKEN" != true ]]; then
+            echo "::error::Missing repository secret GHCR_TOKEN. Add a classic PAT with write:packages."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select Gradle tasks, frontend checks and Docker images
+        id: plan
+        shell: python
+        run: |
+          import json, os, subprocess
+          from pathlib import Path
+
+          # PR chỉ kiểm tra phần thay đổi. Bản phát hành cần đủ 10 image cùng SHA.
+          event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+          kind = os.environ['GITHUB_EVENT_NAME']
+          span = None
+          if kind == 'pull_request':
+              pr = event['pull_request']
+              span = pr['base']['sha'] + '...' + pr['head']['sha']
+
+          # Nếu thiếu lịch sử hoặc chạy thủ công, kiểm tra toàn bộ.
+          full = span is None
+          paths = []
+          if span:
+              diff = subprocess.run(['git', 'diff', '--no-renames', '--name-only',
+                                     '-z', span, '--'], stdout=subprocess.PIPE)
+              if diff.returncode:
+                  print('::warning::Git comparison unavailable. Running all checks.')
+                  full = True
+              else:
+                  paths = [os.fsdecode(p) for p in diff.stdout.split(b'\0') if p]
+
+          apps = {'api-gateway', 'eureka-service', 'identity-service', 'hotel-service',
+                  'guest-service', 'availability-service', 'booking-service',
+                  'billing-service', 'notification-service'}
+          flow = {'hotel-service', 'availability-service', 'billing-service'}
+          tasks, images = set(), set()
+          frontend = compose = False
+
+          def backend(modules):
+              tasks.update(f':{m}:build' for m in modules)
+              images.update(modules - {'shared'})
+
+          for path in paths:
+              module, _, file = path.partition('/')
+              if module == 'docs' or path in {'README.md', 'AGENTS.md'}:
+                  continue
+              if path == 'docker-compose.yml' or path == '.env.example':
+                  compose = True
+              elif path == '.dockerignore':
+                  images.update(apps)
+              elif module in {'gradle', 'buildSrc', 'build-logic'} or path in {
+                      'build.gradle', 'settings.gradle', 'gradle.properties', 'gradlew', 'gradlew.bat'}:
+                  backend(apps | {'shared'})
+              elif module in apps or module in {'shared', 'frontend'}:
+                  if file in {'README.md', 'IMAGES.md'}:
+                      continue
+                  if module == 'frontend':
+                      if file not in {'Dockerfile', '.dockerignore', 'nginx.conf'}:
+                          frontend = True
+                      if not file.startswith('tests/') and file not in {
+                              'vitest.config.ts', 'playwright.config.ts', 'eslint.config.js'}:
+                          images.add('frontend')
+                  elif file.startswith('src/test/'):
+                      tasks.add(f':{module}:test')
+                  elif module == 'booking-service' and file.startswith('src/integrationTest/'):
+                      tasks.add(':booking-service:integrationTest')
+                  elif module == 'shared':
+                      # Gateway dùng shared trực tiếp. Eureka không dùng shared.
+                      backend((apps - {'eureka-service'}) | {'shared'})
+                  elif file in {'Dockerfile', 'Dockerfile.dockerignore'}:
+                      images.add(module)
+                  else:
+                      backend({module})
+                      # CheckoutFlowTest dùng cả Hotel, Availability và Billing.
+                      if module in flow:
+                          tasks.add(':booking-service:integrationTest')
+                      if file.startswith('src/main/resources/db/migration/'):
+                          tasks.add(':shared:test')
+              else:
+                  # Luật CI hoặc đường dẫn mới chưa phân loại.
+                  full = True
+
+          if full:
+              backend(apps | {'shared'})
+              images.add('frontend')
+              frontend = compose = True
+
+          # :build đã bao gồm :test và cả :integrationTest của Booking.
+          tasks = {t for t in tasks if t.endswith(':build') or
+                   t.rsplit(':', 1)[0] + ':build' not in tasks}
+          if images:
+              compose = True
+          plan = {'gradle': ' '.join(sorted(tasks)), 'frontend': json.dumps(frontend),
+                  'compose': json.dumps(compose), 'images': json.dumps(sorted(images))}
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              for key, value in plan.items():
+                  print(f'{key}={value}', file=output)
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as report:
+              print('### Hotel CI', file=report)
+              print('Full check' if full else f'{len(paths)} changed paths', file=report)
+              for key, value in plan.items():
+                  print(f'- {key}: `{value or "skipped"}`', file=report)
+
   backend:
-    name: Backend
+    name: Build & Test (Java 21 + Gradle)
+    needs: changes
+    if: needs.changes.outputs.gradle != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -28,9 +159,12 @@ jobs:
           java-version: '21'
           cache: gradle
 
-      # booking-service đã gắn integrationTest vào check.
-      - name: Build all modules and run unit and integration tests
-        run: bash gradlew --no-daemon clean build
+      - name: Run affected Gradle tasks
+        env:
+          TASKS: ${{ needs.changes.outputs.gradle }}
+        run: |
+          read -r -a tasks <<< "$TASKS"
+          bash gradlew --no-daemon "${tasks[@]}"
 
       - name: Save Gradle test reports
         if: always()
@@ -45,5 +179,151 @@ jobs:
 
   frontend:
     name: Frontend
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+      - name: Save frontend build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: frontend-dist
+          path: frontend/dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  compose:
+    name: Docker Compose + PostgreSQL 17 migrations
+    needs: changes
+    if: needs.changes.outputs.compose == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Validate configuration and start isolated PostgreSQL
+        run: |
+          export HOTEL_ADMIN_PASSWORD="$(openssl rand -hex 20)"
+          docker compose config --quiet
+          docker compose up -d --wait --wait-timeout 150 postgres
+
+      - name: Apply versioned SQL in each service database
+        shell: python
+        run: |
+          import os, re, secrets, subprocess
+          from pathlib import Path
+
+          os.environ['HOTEL_ADMIN_PASSWORD'] = secrets.token_hex(20)
+          def version(path):
+              match = re.fullmatch(r'V([0-9._]+)__.+\.sql', path.name)
+              if not match:
+                  raise ValueError(f'Unsupported migration: {path}')
+              return tuple(map(int, re.split(r'[._]', match[1])))
+
+          for service in 'identity hotel guest availability booking billing notification'.split():
+              folder = Path(f'{service}-service/src/main/resources/db/migration')
+              scripts = sorted(folder.glob('*.sql'), key=version)
+              if not scripts:
+                  raise SystemExit(f'No migrations for {service}')
+              for script in scripts:
+                  print(script, flush=True)
+                  subprocess.run(['docker', 'compose', 'exec', '-T', 'postgres',
+                                  'psql', '-Xw', '-v', 'ON_ERROR_STOP=1', '-1', '-f', '-',
+                                  '-U', f'hms_{service}', '-d', f'{service}_db'],
+                                 input=script.read_bytes(), check=True)
+
+      - name: Stop CI database
+        if: always()
+        run: HOTEL_ADMIN_PASSWORD="$(openssl rand -hex 20)" docker compose stop postgres
+
+  images:
+    name: Docker / ${{ matrix.service }}
+    needs: [changes, backend, frontend, compose]
+    if: >-
+      ${{ !cancelled() && !failure() && needs.changes.result == 'success'
+          && needs.changes.outputs.images != '[]' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        service: ${{ fromJSON(needs.changes.outputs.images || '[]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Prepare image name
+        id: image
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}/$SERVICE" >> "$GITHUB_OUTPUT"
+
+      - name: Login to GitHub Container Registry
+        if: needs.changes.outputs.publish == 'true'
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GHCR_TOKEN }}
+
+      - name: Build image and publish on default branch push
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: ${{ matrix.service == 'frontend' && './frontend' || '.' }}
+          file: ./${{ matrix.service }}/Dockerfile
+          push: ${{ needs.changes.outputs.publish == 'true' }}
+          tags: |
+            ${{ steps.image.outputs.name }}:${{ github.sha }}
+            ${{ steps.image.outputs.name }}:latest
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  result:
+    name: CI result
+    if: always()
+    needs: [changes, backend, frontend, compose, images]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Confirm all selected checks passed
+        shell: python
+        env:
+          JOBS: ${{ toJSON(needs) }}
+        run: |
+          import json, os
+          jobs = json.loads(os.environ['JOBS'])
+          plan = jobs['changes']['outputs']
+          if jobs['changes']['result'] != 'success':
+              raise SystemExit('Change detection failed.')
+          required = {'backend': bool(plan.get('gradle')), 'frontend': plan['frontend'] == 'true',
+                      'compose': plan['compose'] == 'true', 'images': bool(json.loads(plan['images']))}
+          for name, selected in required.items():
+              state = jobs[name]['result']
+              print(f'{name}: {state}')
+              if state != ('success' if selected else 'skipped'):
+                  raise SystemExit(f'Unexpected result for {name}: {state}')
