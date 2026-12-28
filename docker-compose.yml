@@ -1,195 +1,582 @@
-# Hotel Management | Windows + Docker Desktop | Local development only
-# Place beside settings.gradle. Start: docker compose up -d --wait
-# Run Spring apps in IntelliJ with the project root as working directory.
-# Generated config/hotel-dev/application.properties contains local credentials.
-# Do not share it. Keep both PostgreSQL volumes. Never use down -v to stop.
-# Standalone volume names isolate this setup from older development data.
-name: hotel-dev
+# Hotel Management | Docker Desktop và VPS
+# Khai báo HOTEL_ADMIN_PASSWORD trong .env trước khi chạy.
+# docker compose config --quiet
+# docker compose up -d --build --wait --wait-timeout 600
+name: hotel-stack
+
 services:
-  postgres:
-    image: postgres:17
-    ports:
-      - "127.0.0.1:5433:5432"
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_DB: postgres
-    entrypoint:
-      - /bin/bash
-      - -ec
-      - |
-        set -euo pipefail
-        umask 077
-        secret() {
-          if [ ! -s "/keys/$$1" ]; then
-            cat /proc/sys/kernel/random/uuid > "/keys/$$1"
-          fi
-          cat "/keys/$$1"
-        }
-        export POSTGRES_PASSWORD="$$(secret postgres)"
-        export IDENTITY_PASSWORD="$$(secret identity)"
-        export HOTEL_PASSWORD="$$(secret hotel)"
-        export GUEST_PASSWORD="$$(secret guest)"
-        export AVAILABILITY_PASSWORD="$$(secret availability)"
-        export BOOKING_PASSWORD="$$(secret booking)"
-        export BILLING_PASSWORD="$$(secret billing)"
-        export NOTIFICATION_PASSWORD="$$(secret notification)"
-
-        cat > /docker-entrypoint-initdb.d/01-hotel.sql <<'SQL'
-        -- Only executed by postgres:17 on first initialization of a fresh volume.
-        \set ON_ERROR_STOP on
-
-        \getenv pwd IDENTITY_PASSWORD
-        CREATE ROLE hms_identity LOGIN PASSWORD :'pwd';
-        CREATE DATABASE identity_db OWNER hms_identity;
-        REVOKE CONNECT ON DATABASE identity_db FROM PUBLIC;
-        \unset pwd
-
-        \getenv pwd HOTEL_PASSWORD
-        CREATE ROLE hms_hotel LOGIN PASSWORD :'pwd';
-        CREATE DATABASE hotel_db OWNER hms_hotel;
-        REVOKE CONNECT ON DATABASE hotel_db FROM PUBLIC;
-        \unset pwd
-
-        \getenv pwd GUEST_PASSWORD
-        CREATE ROLE hms_guest LOGIN PASSWORD :'pwd';
-        CREATE DATABASE guest_db OWNER hms_guest;
-        REVOKE CONNECT ON DATABASE guest_db FROM PUBLIC;
-        \unset pwd
-
-        \getenv pwd AVAILABILITY_PASSWORD
-        CREATE ROLE hms_availability LOGIN PASSWORD :'pwd';
-        CREATE DATABASE availability_db OWNER hms_availability;
-        REVOKE CONNECT ON DATABASE availability_db FROM PUBLIC;
-        \unset pwd
-
-        \getenv pwd BOOKING_PASSWORD
-        CREATE ROLE hms_booking LOGIN PASSWORD :'pwd';
-        CREATE DATABASE booking_db OWNER hms_booking;
-        REVOKE CONNECT ON DATABASE booking_db FROM PUBLIC;
-        \unset pwd
-
-        \getenv pwd BILLING_PASSWORD
-        CREATE ROLE hms_billing LOGIN PASSWORD :'pwd';
-        CREATE DATABASE billing_db OWNER hms_billing;
-        REVOKE CONNECT ON DATABASE billing_db FROM PUBLIC;
-        \unset pwd
-
-        \getenv pwd NOTIFICATION_PASSWORD
-        CREATE ROLE hms_notification LOGIN PASSWORD :'pwd';
-        CREATE DATABASE notification_db OWNER hms_notification;
-        REVOKE CONNECT ON DATABASE notification_db FROM PUBLIC;
-        \unset pwd
-        SQL
-        chmod 644 /docker-entrypoint-initdb.d/01-hotel.sql
-        # Spring Boot reads config/*/ under the working directory.
-        if [ ! -e /local/.gitignore ]; then
-          printf '*\n' > /local/.gitignore
-        fi
-        if [ -e /local/application.properties ] && ! grep -q '^# hotel-compose-generated$$' /local/application.properties; then
-          echo 'Existing config/hotel-dev/application.properties was not changed.' >&2
-          exit 1
-        fi
-        {
-          echo '# hotel-compose-generated'
-          echo "hotel.internal-key=$$(secret internal)"
-          echo 'spring.datasource.url=$${local.$${spring.application.name}.url}'
-          echo 'spring.datasource.username=$${local.$${spring.application.name}.username}'
-          echo 'spring.datasource.password=$${local.$${spring.application.name}.password}'
-          for svc in identity hotel guest availability booking billing notification; do
-            echo "local.$$svc-service.url=jdbc:postgresql://127.0.0.1:5433/$${svc}_db"
-            echo "local.$$svc-service.username=hms_$$svc"
-            echo "local.$$svc-service.password=$$(secret "$$svc")"
-          done
-        } > /local/.hotel.tmp
-        mv /local/.hotel.tmp /local/application.properties
-        umask 022
-        exec docker-entrypoint.sh postgres
-    volumes:
-      - hotel_single_pg17:/var/lib/postgresql/data
-      - hotel_single_keys:/keys
-      - ./config/hotel-dev:/local
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d postgres && psql -U postgres -d postgres -tAc \"SELECT count(*) FROM pg_database WHERE datname IN ('identity_db','hotel_db','guest_db','availability_db','booking_db','billing_db','notification_db')\" | grep -qx 7"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-      start_period: 15s
-
+  # ========================================================
+  # 1. KAFKA VÀ KAFKA UI
+  # ========================================================
   kafka:
     image: apache/kafka:3.9.1
-    ports:
-      - "127.0.0.1:9092:9092"
+    container_name: hms-kafka
+    restart: unless-stopped
     environment:
       CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk"
       KAFKA_NODE_ID: "1"
       KAFKA_PROCESS_ROLES: "broker,controller"
       KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:9093"
-      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
-      KAFKA_LISTENERS: "INTERNAL://:29092,EXTERNAL://:9092,CONTROLLER://:9093"
-      KAFKA_ADVERTISED_LISTENERS: "INTERNAL://kafka:29092,EXTERNAL://localhost:9092"
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT"
+      KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "INTERNAL"
+      KAFKA_LISTENERS: "INTERNAL://:29092,CONTROLLER://:9093"
+      KAFKA_ADVERTISED_LISTENERS: "INTERNAL://kafka:29092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT"
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LOG_DIRS: "/var/lib/kafka/data"
       KAFKA_LOG_RETENTION_HOURS: "24"
       KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
     healthcheck:
-      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:29092", "--list"]
-      start_period: 30s
+      test: "/opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --list > /dev/null"
       interval: 20s
       timeout: 15s
-      retries: 6
+      retries: 9
+      start_period: 30s
+    networks:
+      - backend
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
-  # Optional Billing process. Other Spring services still run on the host.
-  # Docker Desktop exposes host services via host.docker.internal.
-  billing:
-    profiles: ["billing"]
-    image: eclipse-temurin:21-jre
+  kafka-ui:
+    image: ghcr.io/kafbat/kafka-ui:v1.5.1
+    container_name: hms-kafka-ui
+    restart: unless-stopped
     ports:
-      - "127.0.0.1:8086:8086"
-    working_dir: /app
-    # Keep the running JVM's lazy class loading independent of host bootJar rebuilds.
-    command:
-      - sh
-      - -ec
-      - >-
-        cp /app/billing.jar /tmp/billing-runtime.jar &&
-        exec java -jar /tmp/billing-runtime.jar
-        --spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://host.docker.internal:8081/keys
-        --eureka.client.service-url.defaultZone=http://host.docker.internal:8761/eureka/
+      - "127.0.0.1:${HOTEL_KAFKA_UI_PORT:-8090}:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: "hotel-stack"
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: "kafka:29092"
+      KAFKA_CLUSTERS_0_READONLY: "true"
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m -XX:ActiveProcessorCount=2"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks:
+      - backend
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ========================================================
+  # 2. EUREKA VÀ API GATEWAY
+  # ========================================================
+  # Build backend từ thư mục gốc để lấy Gradle Wrapper và module shared.
+  # Eureka nhận defaultZone qua tham số Spring Boot để giữ đúng chữ hoa.
+  eureka-service:
+    build:
+      context: .
+      dockerfile: eureka-service/Dockerfile
+    container_name: hms-eureka-service
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:ActiveProcessorCount=2"
+      SERVER_ADDRESS: "0.0.0.0"
+      EUREKA_INSTANCE_HOSTNAME: "eureka-service"
+    healthcheck:
+      test: "curl -fsS http://127.0.0.1:8761/actuator/health > /dev/null"
+      interval: 15s
+      timeout: 6s
+      retries: 8
+      start_period: 120s
+    networks:
+      - backend
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
+    container_name: hms-api-gateway
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:ActiveProcessorCount=2"
+      SERVER_ADDRESS: "0.0.0.0"
+      EUREKA_INSTANCE_HOSTNAME: "api-gateway"
+    command: >-
+      --eureka.client.service-url.defaultZone=http://eureka-service:8761/eureka/
+      --eureka.instance.prefer-ip-address=false
+      --spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://identity-service:8081/keys
+    depends_on:
+      eureka-service:
+        condition: service_healthy
+      identity-service:
+        condition: service_healthy
+    healthcheck:
+      test: "curl -fsS http://127.0.0.1:8080/actuator/health > /dev/null"
+      interval: 15s
+      timeout: 6s
+      retries: 8
+      start_period: 120s
+    networks:
+      - frontend_net
+      - backend
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ========================================================
+  # 3. CÁC SERVICE NGHIỆP VỤ
+  # ========================================================
+  # SPRING_CONFIG_IMPORT đọc tài khoản DB, mật khẩu và khóa nội bộ
+  # từ volume riêng của từng service. Các giá trị này nằm ngoài Git.
+  identity-service:
+    build:
+      context: .
+      dockerfile: identity-service/Dockerfile
+    container_name: hms-identity-service
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:ActiveProcessorCount=2"
+      SERVER_ADDRESS: "0.0.0.0"
+      EUREKA_INSTANCE_HOSTNAME: "identity-service"
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/identity_db"
+      SPRING_CONFIG_IMPORT: "configtree:/run/hotel/"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "kafka:29092"
+      HOTEL_ADMIN_PASSWORD: "${HOTEL_ADMIN_PASSWORD:?Set HOTEL_ADMIN_PASSWORD in .env}"
+    command: >-
+      --eureka.client.service-url.defaultZone=http://eureka-service:8761/eureka/
+      --eureka.instance.prefer-ip-address=false
+      --spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://identity-service:8081/keys
+    volumes:
+      - identity_config:/run/hotel:ro
     depends_on:
       postgres:
         condition: service_healthy
       kafka:
         condition: service_healthy
-    environment:
-      SERVER_ADDRESS: 0.0.0.0
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/billing_db
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      PAYOS_CLIENT_ID: ${PAYOS_CLIENT_ID:-}
-      PAYOS_API_KEY: ${PAYOS_API_KEY:-}
-      PAYOS_CHECKSUM_KEY: ${PAYOS_CHECKSUM_KEY:-}
-      PAYOS_FRONTEND_URL: ${PAYOS_FRONTEND_URL:-http://localhost:5173}
-      DEPOSIT_PERCENT: ${DEPOSIT_PERCENT:-30}
-    volumes:
-      - ./billing-service/build/libs/billing-service-0.1.0.jar:/app/billing.jar:ro
-      - ./config/hotel-dev:/app/config/hotel-dev:ro
+      eureka-service:
+        condition: service_healthy
+    healthcheck:
+      test: "curl -fsS http://127.0.0.1:8081/actuator/health > /dev/null"
+      interval: 15s
+      timeout: 6s
+      retries: 8
+      start_period: 120s
+    networks:
+      - backend
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
-  kafka-ui:
-    image: ghcr.io/kafbat/kafka-ui:v1.5.1
+  hotel-service:
+    build:
+      context: .
+      dockerfile: hotel-service/Dockerfile
+    container_name: hms-hotel-service
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:ActiveProcessorCount=2"
+      SERVER_ADDRESS: "0.0.0.0"
+      EUREKA_INSTANCE_HOSTNAME: "hotel-service"
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/hotel_db"
+      SPRING_CONFIG_IMPORT: "configtree:/run/hotel/"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "kafka:29092"
+    command: >-
+      --eureka.client.service-url.defaultZone=http://eureka-service:8761/eureka/
+      --eureka.instance.prefer-ip-address=false
+      --spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://identity-service:8081/keys
+    volumes:
+      - hotel_config:/run/hotel:ro
     depends_on:
+      postgres:
+        condition: service_healthy
       kafka:
         condition: service_healthy
-    ports:
-      - "127.0.0.1:8090:8080"
+      eureka-service:
+        condition: service_healthy
+      identity-service:
+        condition: service_healthy
+    healthcheck:
+      test: "curl -fsS http://127.0.0.1:8082/actuator/health > /dev/null"
+      interval: 15s
+      timeout: 6s
+      retries: 8
+      start_period: 120s
+    networks:
+      - backend
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  guest-service:
+    build:
+      context: .
+      dockerfile: guest-service/Dockerfile
+    container_name: hms-guest-service
+    restart: unless-stopped
     environment:
-      KAFKA_CLUSTERS_0_NAME: hotel-local
-      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: "kafka:29092"
-      KAFKA_CLUSTERS_0_READONLY: "true"
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:ActiveProcessorCount=2"
+      SERVER_ADDRESS: "0.0.0.0"
+      EUREKA_INSTANCE_HOSTNAME: "guest-service"
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/guest_db"
+      SPRING_CONFIG_IMPORT: "configtree:/run/hotel/"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "kafka:29092"
+    command: >-
+      --eureka.client.service-url.defaultZone=http://eureka-service:8761/eureka/
+      --eureka.instance.prefer-ip-address=false
+      --spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://identity-service:8081/keys
+    volumes:
+      - guest_config:/run/hotel:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      eureka-service:
+        condition: service_healthy
+      identity-service:
+        condition: service_healthy
+    healthcheck:
+      test: "curl -fsS http://127.0.0.1:8083/actuator/health > /dev/null"
+      interval: 15s
+      timeout: 6s
+      retries: 8
+      start_period: 120s
+    networks:
+      - backend
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  availability-service:
+    build:
+      context: .
+      dockerfile: availability-service/Dockerfile
+    container_name: hms-availability-service
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:ActiveProcessorCount=2"
+      SERVER_ADDRESS: "0.0.0.0"
+      EUREKA_INSTANCE_HOSTNAME: "availability-service"
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/availability_db"
+      SPRING_CONFIG_IMPORT: "configtree:/run/hotel/"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "kafka:29092"
+    command: >-
+      --eureka.client.service-url.defaultZone=http://eureka-service:8761/eureka/
+      --eureka.instance.prefer-ip-address=false
+      --spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://identity-service:8081/keys
+    volumes:
+      - availability_config:/run/hotel:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      eureka-service:
+        condition: service_healthy
+      identity-service:
+        condition: service_healthy
+    healthcheck:
+      test: "curl -fsS http://127.0.0.1:8084/actuator/health > /dev/null"
+      interval: 15s
+      timeout: 6s
+      retries: 8
+      start_period: 120s
+    networks:
+      - backend
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  booking-service:
+    build:
+      context: .
+      dockerfile: booking-service/Dockerfile
+    container_name: hms-booking-service
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:ActiveProcessorCount=2"
+      SERVER_ADDRESS: "0.0.0.0"
+      EUREKA_INSTANCE_HOSTNAME: "booking-service"
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/booking_db"
+      SPRING_CONFIG_IMPORT: "configtree:/run/hotel/"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "kafka:29092"
+    command: >-
+      --eureka.client.service-url.defaultZone=http://eureka-service:8761/eureka/
+      --eureka.instance.prefer-ip-address=false
+      --spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://identity-service:8081/keys
+    volumes:
+      - booking_config:/run/hotel:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      eureka-service:
+        condition: service_healthy
+      identity-service:
+        condition: service_healthy
+    healthcheck:
+      test: "curl -fsS http://127.0.0.1:8085/actuator/health > /dev/null"
+      interval: 15s
+      timeout: 6s
+      retries: 8
+      start_period: 120s
+    networks:
+      - backend
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Bỏ trống HOTEL_PAYOS_* để tắt thanh toán thật.
+  billing-service:
+    build:
+      context: .
+      dockerfile: billing-service/Dockerfile
+    container_name: hms-billing-service
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:ActiveProcessorCount=2"
+      SERVER_ADDRESS: "0.0.0.0"
+      EUREKA_INSTANCE_HOSTNAME: "billing-service"
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/billing_db"
+      SPRING_CONFIG_IMPORT: "configtree:/run/hotel/"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "kafka:29092"
+      PAYOS_CLIENT_ID: "${HOTEL_PAYOS_CLIENT_ID:-}"
+      PAYOS_API_KEY: "${HOTEL_PAYOS_API_KEY:-}"
+      PAYOS_CHECKSUM_KEY: "${HOTEL_PAYOS_CHECKSUM_KEY:-}"
+      PAYOS_FRONTEND_URL: "${HOTEL_PUBLIC_URL:-http://127.0.0.1:${HOTEL_HTTP_PORT:-8180}}"
+      DEPOSIT_PERCENT: "30"
+    command: >-
+      --eureka.client.service-url.defaultZone=http://eureka-service:8761/eureka/
+      --eureka.instance.prefer-ip-address=false
+      --spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://identity-service:8081/keys
+    volumes:
+      - billing_config:/run/hotel:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      eureka-service:
+        condition: service_healthy
+      identity-service:
+        condition: service_healthy
+    healthcheck:
+      test: "curl -fsS http://127.0.0.1:8086/actuator/health > /dev/null"
+      interval: 15s
+      timeout: 6s
+      retries: 8
+      start_period: 120s
+    networks:
+      - backend
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: notification-service/Dockerfile
+    container_name: hms-notification-service
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:ActiveProcessorCount=2"
+      SERVER_ADDRESS: "0.0.0.0"
+      EUREKA_INSTANCE_HOSTNAME: "notification-service"
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/notification_db"
+      SPRING_CONFIG_IMPORT: "configtree:/run/hotel/"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "kafka:29092"
+    command: >-
+      --eureka.client.service-url.defaultZone=http://eureka-service:8761/eureka/
+      --eureka.instance.prefer-ip-address=false
+      --spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://identity-service:8081/keys
+    volumes:
+      - notification_config:/run/hotel:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      eureka-service:
+        condition: service_healthy
+      identity-service:
+        condition: service_healthy
+    healthcheck:
+      test: "curl -fsS http://127.0.0.1:8087/actuator/health > /dev/null"
+      interval: 15s
+      timeout: 6s
+      retries: 8
+      start_period: 120s
+    networks:
+      - backend
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ========================================================
+  # 4. FRONTEND REACT VÀ NGINX
+  # ========================================================
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: hms-frontend
+    restart: unless-stopped
+    ports:
+      - "${HOTEL_HTTP_BIND:-127.0.0.1}:${HOTEL_HTTP_PORT:-8180}:8080"
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    healthcheck:
+      test: "wget -q -O /dev/null http://127.0.0.1:8080/index.html"
+      interval: 20s
+      timeout: 5s
+      retries: 4
+      start_period: 10s
+    networks:
+      - frontend_net
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ========================================================
+  # 5. POSTGRESQL | 7 DATABASE NGHIỆP VỤ
+  # ========================================================
+  # Giữ postgres_data và db_keys cùng nhau khi sao lưu hoặc khôi phục.
+  # Các volume *_config chỉ được đọc bởi service tương ứng.
+  postgres:
+    image: postgres:17
+    container_name: hms-postgres
+    restart: unless-stopped
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - db_keys:/keys
+      - identity_config:/credentials/identity
+      - hotel_config:/credentials/hotel
+      - guest_config:/credentials/guest
+      - availability_config:/credentials/availability
+      - booking_config:/credentials/booking
+      - billing_config:/credentials/billing
+      - notification_config:/credentials/notification
+    healthcheck:
+      test: >-
+        pg_isready -h 127.0.0.1 -U postgres -d postgres &&
+        psql -Xw -U postgres -d postgres -tAc
+        "SELECT count(*) FROM pg_database WHERE datname IN
+        ('identity_db','hotel_db','guest_db','availability_db','booking_db','billing_db','notification_db')"
+        | grep -qx 7
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+    networks:
+      - backend
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # Khởi tạo dữ liệu bên trong container, không cần script trên máy chủ.
+    entrypoint:
+      - /bin/bash
+      - -ec
+      - |
+        set -euo pipefail
+        # db_keys chứa bản gốc. Chỉ tạo khóa mới khi chưa có cụm dữ liệu.
+        umask 077
+        chmod 700 /keys
+        secret() {
+            local file="/keys/$$1"
+            if [[ ! -s "$$file" ]]; then
+                if [[ -e "$${PGDATA:-/var/lib/postgresql/data}/PG_VERSION" ]]; then
+                    echo "Missing db_keys for this database. Restore the matching keys volume." >&2
+                    return 1
+                fi
+                cat /proc/sys/kernel/random/uuid > "$$file.tmp" || return 1
+                mv -f "$$file.tmp" "$$file" || return 1
+            fi
+            cat "$$file"
+        }
+
+        # Mỗi ứng dụng chỉ được mount volume cấu hình của chính nó ở chế độ chỉ đọc.
+        write_config() {
+            printf '%s' "$$2" > "$$1.tmp"
+            chmod 0444 "$$1.tmp"
+            mv -f "$$1.tmp" "$$1"
+        }
+
+        POSTGRES_PASSWORD="$$(secret postgres)"
+        export POSTGRES_PASSWORD
+        internal_key="$$(secret internal)"
+        init_file=/docker-entrypoint-initdb.d/01-hotel.sql
+        printf '%s\n' '\set ON_ERROR_STOP on' > "$$init_file"
+
+        for service in identity hotel guest availability booking billing notification; do
+            account="hms_$$service"
+            database="$${service}_db"
+            password="$$(secret "$$service")"
+            folder="/credentials/$$service"
+            chmod 0755 "$$folder"
+            write_config "$$folder/spring.datasource.username" "$$account"
+            write_config "$$folder/spring.datasource.password" "$$password"
+            write_config "$$folder/hotel.internal-key" "$$internal_key"
+
+            # Tên biến được ghi vào SQL. Giá trị mật khẩu không được ghi vào file SQL.
+            variable="$${service^^}_PASSWORD"
+            if [[ ! -s "$${PGDATA:-/var/lib/postgresql/data}/PG_VERSION" ]]; then
+                export "$$variable=$$password"
+            fi
+            cat >> "$$init_file" <<SQL
+        \getenv pwd $$variable
+        CREATE ROLE $$account LOGIN PASSWORD :'pwd';
+        CREATE DATABASE $$database OWNER $$account;
+        REVOKE CONNECT ON DATABASE $$database FROM PUBLIC;
+        \unset pwd
+        SQL
+        done
+        unset password internal_key
+        chmod 0644 "$$init_file"
+        umask 022
+        exec docker-entrypoint.sh postgres
 
 volumes:
-  hotel_single_pg17:
-  hotel_single_keys:
+  postgres_data:
+  db_keys:
+  kafka_data:
+  identity_config:
+  hotel_config:
+  guest_config:
+  availability_config:
+  booking_config:
+  billing_config:
+  notification_config:
+
+networks:
+  backend:
+    driver: bridge
+  frontend_net:
+    driver: bridge
