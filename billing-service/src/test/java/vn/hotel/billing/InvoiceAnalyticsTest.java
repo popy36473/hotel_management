@@ -15,7 +15,8 @@ import vn.hotel.billing.controller.InvoiceAnalyticsController;
 import vn.hotel.billing.repository.InvoiceAnalyticsRepository;
 import vn.hotel.shared.AnalyticsRange;
 
-@JdbcTest(properties = "spring.datasource.url=jdbc:h2:mem:moneyreport;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE")
+// H2 uses the session time zone when casting a timestamp with time zone to DATE.
+@JdbcTest(properties = "spring.datasource.url=jdbc:h2:mem:moneyreport;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;TIME ZONE=Asia/Ho_Chi_Minh")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class InvoiceAnalyticsTest {
   @Autowired JdbcTemplate db;

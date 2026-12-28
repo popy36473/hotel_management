@@ -22,7 +22,8 @@ import vn.hotel.booking.repository.BookingAnalyticsRepository;
 import vn.hotel.shared.AnalyticsRange;
 import vn.hotel.shared.RoomBlock;
 
-@JdbcTest(properties = "spring.datasource.url=jdbc:h2:mem:bookstats;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE")
+// H2 uses the session time zone when casting a timestamp with time zone to DATE.
+@JdbcTest(properties = "spring.datasource.url=jdbc:h2:mem:bookstats;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;TIME ZONE=Asia/Ho_Chi_Minh")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class BookingAnalyticsTest {
   @Autowired JdbcTemplate db;
