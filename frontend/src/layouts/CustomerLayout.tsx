@@ -1,5 +1,7 @@
 
-import { useLayoutEffect } from 'react'
+import { useRefunds } from '../services/booking/refunds'
+import { formatVnd } from '../utils/format'
+import { useState, useLayoutEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
@@ -8,6 +10,23 @@ import { Footer } from '../components/common/Footer'
 import { Dialog } from '../components/common/Dialog'
 import { useOverlay } from '../stores/useOverlay'
 import { hotel } from '../constants/hotel'
+
+function RefundNotice() {
+  const { t, i18n } = useTranslation()
+  const { data } = useRefunds()
+  const { pathname } = useLocation()
+  const [hidden,setHidden] = useState<string[]>([])
+  const item = data?.find(v => ['missing','done'].includes(v.status) &&
+    pathname !== '/bookings/' + v.bookingId && !hidden.includes(v.bookingId + v.status))
+  if (!item) return null
+  return <aside role="status" className="refund-notice">
+    <Link to={'/bookings/' + item.bookingId}>
+      <strong>{formatVnd(item.amount,i18n.language)} · #{item.bookingId.slice(0,8).toUpperCase()}</strong>
+      {t('refund.' + item.status)} →
+    </Link>
+    <button aria-label={t('common.close')} onClick={() => setHidden([...hidden,item.bookingId + item.status])}>×</button>
+  </aside>
+}
 
 function HotelDialog() {
   const { t } = useTranslation()
@@ -58,6 +77,7 @@ export function CustomerLayout() {
       <main id="main-content" className={pathname === '/' ? 'home' : 'inner-page'}>
         <Outlet />
       </main>
+      <RefundNotice />
       <Footer />
       <HotelDialog />
     </div>

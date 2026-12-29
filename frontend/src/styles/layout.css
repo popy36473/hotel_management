@@ -146,3 +146,8 @@
   .header-actions { gap: 6px; }
   .menu-dialog .brand { font-size: 15px; }
 }
+
+.refund-notice { position:fixed; bottom:1rem; right:1rem; z-index:35; display:flex; align-items:center; max-width:min(24rem,calc(100vw - 2rem)); padding:1rem; background:#143e39; color:white; border-radius:.75rem; box-shadow:0 8px 36px #001a1933; font-size:.9rem; }
+.refund-notice strong { display:block; color:#ffe5af; margin-bottom:.2rem; }
+.refund-notice button { cursor:pointer; min-width:40px; font-size:1.4rem; }
+@media print { .refund-notice { display:none; } }

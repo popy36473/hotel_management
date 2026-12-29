@@ -15,7 +15,7 @@ import { useAuthStore } from '../../stores/authStore'
 import { formatVnd } from '../../utils/format'
 import '../../styles/reconciliation.css'
 
-const tabs = ['debts','open','links','history'] as const
+const tabs = ['debts','open','links','refunds','history'] as const
 type Tab = typeof tabs[number]
 
 function Actions({ item, choose }: { item: ReviewCase; choose: (r: Resolution) => void }) {
@@ -47,11 +47,17 @@ function Actions({ item, choose }: { item: ReviewCase; choose: (r: Resolution) =
       }
     }
   }
+  const staff = useAuthStore(s => s.user?.id)
+  const locked = !!item.submission?.handler && item.submission.handler !== staff
   const eligible = item.eligible || (!!data?.referenceMatched && !error)
   const canApply = item.category === 'FINAL' && eligible && item.amount === item.expected
     && (item.remaining == null || item.remaining === item.amount)
     && data?.referenceMatched && data.status === 'PAID' && data.received === item.amount
   return <>
+    {item.category === 'DEPOSIT' && eligible && <strong>
+      {t(!item.submission ? 'refund.waiting' : item.submission.handler ? 'refund.processing' : 'refund.ready')}
+      {item.submission?.handler && ' · #' + item.submission.handler}
+    </strong>}
     <div className="recon-actions">
       {item.category === 'FINAL_LINK' && <button className="admin-btn primary" disabled={busy || isFetching}
         onClick={() => setConfirm(true)}>{t('debt.refresh')}</button>}
@@ -63,8 +69,8 @@ function Actions({ item, choose }: { item: ReviewCase; choose: (r: Resolution) =
       <button className="admin-btn" disabled={isFetching} onClick={() => void refetch()}>
         <QrCode size={16} />{t(isFetching ? 'common.loading' : 'reconciliation.check')}
       </button>
-      {eligible && !link && <button className="admin-btn primary" disabled={isFetching}
-        onClick={() => choose({ item, decision: 'REFUND' })}>{t('reconciliation.refund')}</button>}
+      {eligible && !link && <button className="admin-btn primary" disabled={isFetching || locked}
+        onClick={() => choose({ item, decision: 'REFUND' })}>{t(item.submission ? 'refund.view' : 'reconciliation.refund')}</button>}
       {canApply && !error && !isFetching && <button className="admin-btn"
         onClick={() => choose({ item, decision: 'APPLY' })}>{t('reconciliation.apply')}</button>}
     </div>
@@ -184,7 +190,7 @@ export default function ReconciliationPage() {
   const [result, setResult] = useState('')
   const { data, error, isFetching, refetch } = useQuery({
     queryKey: ['reconciliation', generation], enabled: admin, gcTime: 0, retry: false,
-    queryFn: ({ signal }) => reviewService.list(signal), refetchOnWindowFocus: true,
+    queryFn: ({ signal }) => reviewService.list(signal), refetchInterval: 60000, refetchOnWindowFocus: true,
   })
   usePageTitle(t('admin.reconciliation'))
   const term = search.trim().toLowerCase().replace(/^#/u, '')
@@ -211,10 +217,13 @@ export default function ReconciliationPage() {
     return [v.bookingId,guest(v),'reference' in v && v.reference,'transactionId' in v && v.transactionId,
       'orderCode' in v && v.orderCode, 'proof' in v && v.proof].some(value => value && String(value).toLowerCase().includes(term))
   }
-  const cases = data?.cases ?? []
+  const submissions = new Map(data?.submissions.map(v => [v.bookingId,v]))
+  const cases = (data?.cases ?? []).map(v => v.category === 'DEPOSIT'
+    ? { ...v, submission: submissions.get(v.bookingId) } : v)
   const groups: Record<Tab,Row[]> = {
     debts: data?.debts ?? [],
     open: cases.filter(payable),
+    refunds: cases.filter(v => v.category === 'DEPOSIT' && payable(v)),
     links: cases.filter(v => !payable(v)),
     history: [...(data?.history ?? []),...(data?.activities ?? [])]
       .sort((a,b) => Date.parse(b.recordedAt) - Date.parse(a.recordedAt)),

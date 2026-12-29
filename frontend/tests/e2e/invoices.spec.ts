@@ -317,7 +317,7 @@ for (const role of ['CUSTOMER'] as const) {
     await page.waitForURL(role === 'CUSTOMER' ? '**/' : '**/receptionist')
     await page.goto(url)
     await expect(page).toHaveURL(/\/403$/u)
-    expect(api.calls.some(u => u.pathname.startsWith('/api/invoices'))).toBe(false)
+    expect(api.calls.some(u => u.pathname.startsWith('/api/invoices') && u.pathname !== '/api/invoices/refunds')).toBe(false)
   })
 }
 
@@ -592,7 +592,7 @@ test('uncertain cash response requires a status check before a new attempt', asy
   expect(attempts).toBe(1)
 })
 
-async function reviewApi(page: Page) {
+async function reviewApi(page: Page, submitted = false) {
   await billingApi(page)
   const one = { bookingId: id, caseId: 'DEPOSIT', category: 'DEPOSIT', orderCode: 456789012345678,
     reference: 'FT2026018100', amount: 300000, expected: 300000, currency: 'VND',
@@ -610,7 +610,7 @@ async function reviewApi(page: Page) {
     expect(req.headers().authorization).toMatch(/^Bearer test-access-/u)
     const path = new URL(req.url()).pathname
     const send = (data: unknown) => route.fulfill({ json: { success: true, data } })
-    if (path.endsWith('/reconciliation')) return send({ cases: rows, history })
+    if (path.endsWith('/reconciliation')) return send({ cases: rows, history, submissions: submitted ? [{ bookingId:id, handler:null }] : [] })
     const row = rows.find(v => path.includes(v.bookingId + '/' + v.caseId + '/'))!
     if (path.endsWith('/payos')) return send({ status: 'PAID', received: row.amount, referenceMatched: row.eligible })
     expect(req.method()).toBe('POST')
@@ -768,3 +768,26 @@ test('reception can cancel before check-in but cannot open payment review', asyn
   await expect(page.locator('.recon')).toHaveCount(0)
 })
 
+
+test('admin claims the recipient before seeing VietQR and records the same revision', async ({page}) => {
+  const history = await reviewApi(page,true)
+  const revision = '308e6f74-e29d-44cd-bfff-1b0671620001'
+  await page.route('**/api/invoices/refunds/' + id + '/claim', route => route.fulfill({json:{
+    success:true, data:{revision,amount:300000,account:{bank:'970436',number:'00123456789',holder:'TEST CUSTOMER'}},
+  }}))
+  await signIn(page,'/admin/reconciliation')
+  await page.getByRole('button',{name:/Hoàn cọc cho khách/u}).click()
+  await page.getByRole('button',{name:'Xem tài khoản'}).click()
+  const modal = page.getByRole('dialog')
+  await expect(modal).not.toContainText('00123456789')
+  await modal.getByRole('button',{name:/Bắt đầu xử lý/u}).click()
+  await expect(modal).toContainText('00123456789')
+  await expect(modal.locator('.ant-qrcode')).toBeVisible()
+  await modal.locator('input.ant-input').fill('TEST-REFUND-1')
+  await modal.getByLabel('Ghi chú xử lý').fill('Đã kiểm tra')
+  await modal.getByRole('checkbox').check()
+  await modal.getByRole('button',{name:'Ghi nhận đã hoàn'}).click()
+  await expect(modal).toHaveCount(0)
+  expect(history).toHaveLength(1)
+  expect(history[0]).toMatchObject({refundRevision:revision,expectedAmount:'300000'})
+})

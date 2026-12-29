@@ -49,3 +49,8 @@
   .recon-controls nav { display:grid; grid-template-columns:1fr 1fr; }
   .recon-filters label { width:100%; justify-content:space-between; }
 }
+
+.recon-controls nav { flex-wrap:wrap; }
+.refund-transfer { background:#f0f6f5; border-radius:.65rem; padding:1rem; overflow-wrap:anywhere; }
+.refund-transfer .ant-qrcode { justify-self:center; background:white; }
+@media print { .refund-transfer { display:none !important; } }

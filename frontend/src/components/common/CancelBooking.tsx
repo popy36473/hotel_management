@@ -34,7 +34,7 @@ export function CancelBooking({ item, staff = false }: { item: Booking; staff?: 
       setFailed(true)
     } finally {
       for (const key of ['admin-invoice','admin-stays','admin-bills','admin-analytics','booking','bookings',
-        'my-invoice','reconciliation','deposit','availability']) {
+        'my-invoice','refunds','reconciliation','deposit','availability']) {
         void cache.invalidateQueries({ queryKey: [key, generation] })
       }
       lock.current = false

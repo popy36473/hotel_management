@@ -146,7 +146,7 @@ export default function BookingPage({ history = false }: { history?: boolean }) 
   // Discard payOS redirect parameters. Only authenticated API responses drive the UI.
   if (search || hash) return <Navigate to={pathname} replace />
   function refresh() {
-    for (const key of [id ? 'booking' : 'bookings', 'deposit', 'my-invoice']) {
+    for (const key of [id ? 'booking' : 'bookings', 'deposit', 'my-invoice', 'refunds']) {
       void cache.invalidateQueries({ queryKey: [key, generation] })
     }
   }

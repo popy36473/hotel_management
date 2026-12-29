@@ -60,7 +60,12 @@ public class ReconciliationService {
   public record Decision(@NotBlank @Pattern(regexp = "REFUND|APPLY") String decision,
       @NotNull @Positive @Digits(integer = 16, fraction = 0) BigDecimal expectedAmount,
       @NotBlank @Pattern(regexp = "CASH|BANK_TRANSFER|PAYOS") String method,
-      @Size(max = 80) String proof, @NotBlank @Size(max = 240) String note) {}
+      @Size(max = 80) String proof, @NotBlank @Size(max = 240) String note,
+      @Size(max = 36) String refundRevision) {
+    public Decision(String decision, BigDecimal expectedAmount, String method, String proof, String note) {
+      this(decision,expectedAmount,method,proof,note,null);
+    }
+  }
 
   public record Record(String bookingId, String caseId, String category, String decision,
       long amount, String method, String proof, String note, long orderCode, String reference,
@@ -69,7 +74,9 @@ public class ReconciliationService {
       String reason, Long staffId, OffsetDateTime recordedAt, boolean blocked) {}
   public record Activity(String bookingId, long customer, String action, long amount, Long staffId,
       OffsetDateTime recordedAt, String note, String result, Long orderCode, String reference) {}
-  public record Queue(List<Case> cases, List<Record> history, List<Debt> debts, List<Activity> activities) {}
+  public record Submission(String bookingId, Long handler) {}
+  public record Queue(List<Case> cases, List<Record> history, List<Debt> debts, List<Activity> activities,
+      List<Submission> submissions) {}
   public record Inspection(String status, Long received, boolean referenceMatched) {}
 
   private List<Case> cases(String filter, Object... args) {
@@ -140,7 +147,9 @@ public class ReconciliationService {
   public Queue queue(Jwt user) {
     requireAdmin(user);
     return new Queue(cases("order by c.observed desc nulls last, c.booking_id, c.case_id"),
-        records("order by recorded_at desc, id"), debts(), activities());
+        records("order by recorded_at desc, id"), debts(), activities(),
+        db.query("select booking_id,handler from refund_accounts",
+            (rs,n) -> new Submission(rs.getString(1),rs.getObject(2,Long.class))));
   }
 
   private Case open(String id, String caseId) {
@@ -236,6 +245,13 @@ public class ReconciliationService {
         if ("DEPOSIT".equals(item.category())) {
           check(deposit.getStatus() == Deposit.Status.REVIEW && "REFUND_PENDING".equals(bill.getState())
               && bill.getFinalPaid() == 0 && bill.net(deposit.getAmount()) == item.amount());
+          // The invoice lock also serializes submission, claim and release.
+          if (action.refundRevision() == null) {
+            check(db.queryForObject("select count(*) from refund_accounts where booking_id=?",Integer.class,id)==0);
+          } else {
+            check(db.update("delete from refund_accounts where booking_id=? and handler=? and revision=?",
+                id,staff,action.refundRevision())==1);
+          }
           deposit.setStatus(Deposit.Status.REFUNDED);
           bill.setState("REFUNDED");
         } else {

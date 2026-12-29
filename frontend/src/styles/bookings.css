@@ -125,3 +125,9 @@
   .booking-detail .booking-summary { grid-template-columns: 1fr auto; }
   .stay-breakdown dl > div { break-inside: avoid; }
 }
+
+.refund-panel { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem; padding:1rem; background:#f8f3e9; color:#59432d; }
+.refund-form, .refund-form > label:not(.ant-checkbox-wrapper) { display:grid; gap:.65rem; }
+.refund-form { margin-block:1rem; }
+.refund-form .ant-select { width:100%; }
+.refund-form [role=alert] { color:#982326; }

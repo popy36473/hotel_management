@@ -1,3 +1,4 @@
+import { RefundPanel } from './RefundPanel'
 import { useId, useState } from 'react'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { CheckCircle2, ChevronDown, Printer, ReceiptText } from 'lucide-react'
@@ -89,7 +90,9 @@ export function StayInvoice({ query, detail, history }: Props) {
         <ReceiptText size={15} />{t(open ? 'booking.collapse' : 'billing.view')}<ChevronDown size={15} />
       </button>}
     </div>
-    {bill.state === 'REFUND_PENDING' && <p className="stay-note">{t('booking.manualRefund')}</p>}
+    {bill.state === 'REFUND_PENDING' && (bill.deposit_status === 'REVIEW'
+      ? <RefundPanel id={bill.booking_id} />
+      : <p className="stay-note">{t('booking.manualRefund')}</p>)}
     <div id={regionId} hidden={!open}>{open && <Receipt bill={bill} detail={detail} />}</div>
   </>
 }

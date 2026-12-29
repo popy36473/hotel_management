@@ -442,6 +442,48 @@ class DepositTest {
   }
 
   @Test
+  void refundDetailsArePrivateAndBoundToTheProcessingAdmin() {
+    byte[] key = new byte[32];
+    new java.security.SecureRandom().nextBytes(key);
+    var accounts = new RefundAccounts(db,invoices,new ObjectMapper(),java.util.Base64.getEncoder().encodeToString(key));
+    var account = new RefundAccounts.Account("970436","00123456789","TEST CUSTOMER");
+    var first = new RefundAccounts.Update(account,"",true);
+    service.checkout(owner,id);
+    service.webhook("valid");
+    invoices.flush();
+    assertThrows(ResponseStatusException.class, () -> accounts.save(owner,id,first));
+    billing.handle("booking.cancelled",Event.of(id,5L,2,100001,false));
+    var work = reconciliation();
+    assertEquals("missing",accounts.mine(owner).getFirst().status());
+    assertThrows(ResponseStatusException.class, () -> accounts.save(user(6),id,first));
+    accounts.save(owner,id,first);
+    var notice = accounts.mine(owner).getFirst();
+    assertEquals("6789",notice.suffix());
+    assertTrue(accounts.mine(user(6)).isEmpty());
+    assertFalse(db.queryForObject("select encrypted from refund_accounts where booking_id=?",String.class,id)
+        .contains(account.number()));
+    var change = new RefundAccounts.Update(account,notice.revision(),true);
+    accounts.save(owner,id,change);
+    assertThrows(ResponseStatusException.class, () -> accounts.claim(desk,id));
+    var recipient = accounts.claim(adminUser,id);
+    assertEquals(account,recipient.account());
+    assertEquals("processing",accounts.mine(owner).getFirst().status());
+    assertThrows(ResponseStatusException.class, () -> accounts.save(owner,id,
+        new RefundAccounts.Update(account,recipient.revision(),true)));
+    assertThrows(ResponseStatusException.class, () -> work.resolve(adminUser,id,"DEPOSIT","refund-3",refund(30001)));
+    accounts.release(adminUser,id,recipient.revision());
+    var current = accounts.claim(adminUser,id);
+    assertNotEquals(recipient.revision(),current.revision());
+    var action = new ReconciliationService.Decision("REFUND",java.math.BigDecimal.valueOf(30001),
+        "BANK_TRANSFER","OUT-2026-002","Checked",current.revision());
+    work.resolve(adminUser,id,"DEPOSIT","refund-3",action);
+    invoices.flush();
+    assertTrue(work.queue(adminUser).submissions().isEmpty());
+    assertEquals("done",accounts.mine(owner).getFirst().status());
+    assertThrows(ResponseStatusException.class, () -> accounts.claim(adminUser,id));
+  }
+
+  @Test
   void cancellationRefundIsAuditedOnceAndNeverRestoresTheBooking() {
     service.checkout(owner, id);
     service.webhook("valid");

@@ -532,6 +532,13 @@ services:
         POSTGRES_PASSWORD="$$(secret postgres)"
         export POSTGRES_PASSWORD
         internal_key="$$(secret internal)"
+        # Dedicated refund key for both existing and new clusters.
+        if [[ ! -e /keys/refunds && ! -e /credentials/billing/hotel.refund-key ]]; then
+            head -c 32 /dev/urandom | base64 > /keys/refunds.tmp
+            mv /keys/refunds.tmp /keys/refunds
+        fi
+        test -s /keys/refunds
+        write_config /credentials/billing/hotel.refund-key "$$(cat /keys/refunds)"
         init_file=/docker-entrypoint-initdb.d/01-hotel.sql
         printf '%s\n' '\set ON_ERROR_STOP on' > "$$init_file"
 

@@ -25,6 +25,7 @@ async function historyApi(page: Page) {
     expect(req.headers().authorization).toMatch(/^Bearer test-access-/u)
     const path = new URL(req.url()).pathname
     const id = path.split('/').at(-1)
+    if (path === '/api/invoices/refunds') return route.fulfill({ json: { success: true, data: [] } })
     if (path.startsWith('/api/payments')) {
       state.deposits++
       return route.fulfill({ status: 403 })
@@ -186,3 +187,42 @@ test('owner cancels before check-in and can follow the refund in invoice history
   expect(writes).toBe(1)
 })
 
+
+test('customer supplies a refund account and sees only the masked suffix', async ({page}) => {
+  const api = await historyApi(page)
+  const booking = api.bookings.find(v => v.id === active)!
+  booking.state = 'CANCELLED'
+  let submitted = false
+  await page.route('**/api/invoices/booking/' + active, route => route.fulfill({json:{ success:true, data:{
+    booking_id:active, customer:10, room_total:2000000, total:2000000, rev:2, extras:0, items:[],
+    netPaid:600000, state:'REFUND_PENDING', deposit_status:'REVIEW', deposit_paid:0, balance_due:0,
+  }}}))
+  await page.route('**/api/invoices/refunds', route => route.fulfill({json:{success:true, data:[{
+    bookingId:active, amount:600000, revision:submitted ? past : '', status:submitted ? 'ready' : 'missing',
+    suffix:submitted ? '6789' : null,
+  }]}}))
+  await page.route('**/api/invoices/refunds/' + active, route => {
+    expect(route.request().headers().authorization).toMatch(/^Bearer test-access-/u)
+    expect(route.request().method()).toBe('PUT')
+    expect(route.request().postDataJSON()).toEqual({
+      revision:'', confirmed:true, account:{bank:'970436',number:'00123456789',holder:'TEST CUSTOMER'},
+    })
+    submitted = true
+    return route.fulfill({json:{success:true,data:null}})
+  })
+  await page.setViewportSize({width:375,height:800})
+  await signIn(page,'/bookings')
+  await page.locator('.refund-notice a').click()
+  await page.getByRole('button',{name:'Nhập tài khoản nhận tiền'}).click()
+  const modal = page.getByRole('dialog')
+  await modal.getByRole('combobox').fill('Vietcombank')
+  await page.getByText('Vietcombank',{exact:true}).click()
+  await modal.getByLabel('Số tài khoản',{exact:true}).fill('00123456789')
+  await modal.getByLabel('Tên chủ tài khoản').fill('TEST CUSTOMER')
+  const send = modal.getByRole('button',{name:'Gửi thông tin'})
+  await expect(send).toBeDisabled()
+  await modal.getByRole('checkbox').check()
+  await send.click()
+  await expect(page.locator('.refund-panel')).toContainText('•••• 6789')
+  await expect(page.locator('body')).not.toContainText('00123456789')
+})

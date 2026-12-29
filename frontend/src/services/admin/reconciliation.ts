@@ -12,6 +12,7 @@ const base = z.object({
   customer: z.int().positive().optional(),
 })
 const openCase = base.extend({
+  submission: z.object({ handler: z.int().nullish() }).optional(),
   expected: money, currency: z.string().nullish(), observed: z.string().nullish(), eligible: z.boolean(),
   payable: z.boolean().optional(), transactionId: z.string().nullish(), createdAt: z.string().nullish(),
   expiresAt: z.int().nullish(), providerStatus: z.string().nullish(), issue: z.string().nullish(),
@@ -31,7 +32,9 @@ const activity = z.object({
   staffId: z.int().nullish(), recordedAt: z.string(), note: z.string(), result: z.string(),
   orderCode: z.int().nullish(), reference: z.string().nullish(),
 })
-export const queue = z.object({ cases: openCase.array(), history: record.array(),
+export const queue = z.object({
+  submissions: z.array(z.object({ bookingId, handler: z.int().nullish() })).default([]),
+  cases: openCase.array(), history: record.array(),
   debts: debt.array().default([]), activities: activity.array().default([]) })
 export type Debt = z.output<typeof debt>
 export type Activity = z.output<typeof activity>
@@ -40,7 +43,7 @@ export function payable(item: ReviewCase) {
 }
 export type ReviewCase = z.output<typeof openCase>
 export type ReviewRecord = z.output<typeof record>
-export type Decision = Pick<ReviewRecord, 'decision'|'method'|'proof'|'note'>
+export type Decision = Pick<ReviewRecord, 'decision'|'method'|'proof'|'note'> & { refundRevision?: string }
 export type Inspection = z.output<typeof inspection>
 const url = '/invoices/reconciliation'
 const path = (item: ReviewCase) => url + '/' + item.bookingId + '/' + item.caseId
