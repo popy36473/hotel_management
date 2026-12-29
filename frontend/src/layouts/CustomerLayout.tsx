@@ -18,7 +18,7 @@ function RefundNotice() {
   const [hidden,setHidden] = useState<string[]>([])
   const item = data?.find(v => ['missing','done'].includes(v.status) &&
     pathname !== '/bookings/' + v.bookingId && !hidden.includes(v.bookingId + v.status))
-  if (!item) return null
+  if (!item || pathname === '/bookings/refunds') return null
   return <aside role="status" className="refund-notice">
     <Link to={'/bookings/' + item.bookingId}>
       <strong>{formatVnd(item.amount,i18n.language)} · #{item.bookingId.slice(0,8).toUpperCase()}</strong>

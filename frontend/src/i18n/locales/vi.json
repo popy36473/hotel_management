@@ -815,6 +815,14 @@
     "check": "Kiểm tra lại trạng thái"
   },
   "refund": {
+    "page": "Tài khoản nhận hoàn cọc",
+    "tab": "Hoàn cọc",
+    "search": "Tìm theo tên ngân hàng",
+    "invalidBank": "Nhập đúng tên ngân hàng trong danh sách gợi ý, ví dụ Vietcombank.",
+    "invalidNumber": "Số tài khoản phải có từ 4 đến 19 chữ số, không có khoảng trắng.",
+    "invalidHolder": "Nhập tên chủ tài khoản như trên ứng dụng ngân hàng, không dùng chữ số.",
+    "loadError": "Không tải được thông tin hoàn cọc. Vui lòng thử lại.",
+    "empty": "Hiện chưa có khoản hoàn cọc nào cần nhập tài khoản. Khi đơn đã cọc bị hủy và được xác nhận chờ hoàn, biểu mẫu sẽ hiện tại đây.",
     "title": "Nhập tài khoản nhận tiền",
     "edit": "Cập nhật tài khoản",
     "send": "Gửi thông tin",

@@ -37,6 +37,7 @@ export async function adminApi(page: Page, role: Role = 'ADMIN') {
     }
     if (path === '/api/room-types') return pageOf(types)
     expect(request.headers().authorization).toBe('Bearer test-access-' + state.rotations)
+    if (role === 'CUSTOMER' && path === '/api/invoices/refunds' && request.method() === 'GET') return send([])
     if (path === '/api/auth/me') return send(actor)
     if (path === '/api/auth/logout') return send(null)
     expect(role).toBe('ADMIN')

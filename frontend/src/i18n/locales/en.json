@@ -819,6 +819,14 @@
     "check": "Check status again"
   },
   "refund": {
+    "page": "Deposit refund account",
+    "tab": "Refunds",
+    "search": "Search by bank name",
+    "invalidBank": "Enter the bank name as shown in the suggestions, for example Vietcombank.",
+    "invalidNumber": "Enter 4–19 digits without spaces.",
+    "invalidHolder": "Use the name shown in your banking app, without digits.",
+    "loadError": "Could not load your refunds. Please try again.",
+    "empty": "No deposit refunds currently need bank details. The form appears here when a paid booking is cancelled and its refund is pending.",
     "title": "Enter refund details",
     "edit": "Update bank details",
     "send": "Submit details",

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { ChevronDown, House, KeyRound, LayoutGrid, LogOut, UserRound } from 'lucide-react'
+import { ChevronDown, House, KeyRound, Landmark, LayoutGrid, LogOut, UserRound } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { landing } from '../../utils/authRoutes'
 
@@ -44,6 +44,7 @@ export function AccountMenu({ admin = false }: { admin?: boolean }) {
         <div><strong>{user.email}</strong><span>{t('auth.' + user.role)}</span></div>
         {!admin && user.role !== 'CUSTOMER' && <Link to={landing[user.role]}><LayoutGrid />{t('auth.' + user.role + 'Home')}</Link>}
         <Link to="/account"><UserRound />{t('auth.account')}</Link>
+        {user.role === 'CUSTOMER' && <Link to="/bookings/refunds"><Landmark />{t('refund.page')}</Link>}
         <Link to="/account/change-password"><KeyRound />{t('auth.change')}</Link>
         {admin && <Link to="/"><House />{t('admin.home')}</Link>}
         <button onClick={logout} disabled={signingOut}><LogOut />{t(signingOut ? 'auth.processing' : 'auth.logout')}</button>

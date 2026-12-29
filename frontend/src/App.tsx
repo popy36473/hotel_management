@@ -83,6 +83,7 @@ export default function App() {
               <Route path="account" element={<AccountPage />} />
               <Route path="account/change-password" element={<ChangePasswordPage />} />
               <Route element={<RoleRoute role="CUSTOMER" />}>
+                <Route path="bookings/refunds" element={<BookingPage refunds />} />
                 <Route path="bookings/invoices" element={<BookingPage history />} />
                 <Route path="bookings/:id?" element={<BookingPage />} />
               </Route>

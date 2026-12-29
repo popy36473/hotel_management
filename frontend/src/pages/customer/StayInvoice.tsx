@@ -90,7 +90,7 @@ export function StayInvoice({ query, detail, history }: Props) {
         <ReceiptText size={15} />{t(open ? 'booking.collapse' : 'billing.view')}<ChevronDown size={15} />
       </button>}
     </div>
-    {bill.state === 'REFUND_PENDING' && (bill.deposit_status === 'REVIEW'
+    {bill.state === 'REFUND_PENDING' && (['CANCELLED','EXPIRED'].includes(query.data.booking.state) || bill.deposit_status === 'REVIEW'
       ? <RefundPanel id={bill.booking_id} />
       : <p className="stay-note">{t('booking.manualRefund')}</p>)}
     <div id={regionId} hidden={!open}>{open && <Receipt bill={bill} detail={detail} />}</div>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Moon, ReceiptText, RefreshCw } from 'lucide-react'
+import { ArrowRight, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Landmark, Moon, ReceiptText, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 import { EmptyState, Loading, QueryError } from '../../components/common/QueryState'
@@ -14,6 +14,7 @@ import { formatVnd } from '../../utils/format'
 import { roomPhoto } from '../../utils/photos'
 import { CancelBooking } from '../../components/common/CancelBooking'
 import { DepositPanel } from './DepositPanel'
+import { RefundList } from './RefundPanel'
 import { StayInvoice } from './StayInvoice'
 import '../../styles/bookings.css'
 
@@ -78,6 +79,15 @@ function StayCard({ item, history, detail, refresh }: StayProps) {
   </article>
 }
 
+function BookingTabs({ history, refunds }: { history: boolean; refunds?: boolean }) {
+  const { t } = useTranslation()
+  return <nav aria-label={t('booking.mine')}>
+    <Link to="/bookings" aria-current={!history && !refunds ? 'page' : undefined}><CalendarDays size={17} />{t('booking.orders')}</Link>
+    <Link to="/bookings/invoices" aria-current={history ? 'page' : undefined}><ReceiptText size={17} />{t('booking.invoices')}</Link>
+    <Link to="/bookings/refunds" aria-current={refunds ? 'page' : undefined}><Landmark size={17} />{t('refund.tab')}</Link>
+  </nav>
+}
+
 function BookingList({ history, owner }: { history: boolean; owner: number }) {
   const { t } = useTranslation()
   const generation = useAuthStore(s => s.generation)
@@ -95,10 +105,7 @@ function BookingList({ history, owner }: { history: boolean; owner: number }) {
     .sort((a, b) => Date.parse(b.created) - Date.parse(a.created))
   return <>
     <div className="stay-controls">
-      <nav aria-label={t('booking.mine')}>
-        <Link to="/bookings" aria-current={!history ? 'page' : undefined}><CalendarDays size={17} />{t('booking.orders')}</Link>
-        <Link to="/bookings/invoices" aria-current={history ? 'page' : undefined}><ReceiptText size={17} />{t('booking.invoices')}</Link>
-      </nav>
+      <BookingTabs history={history} />
       <label className="stay-filter">
         <select aria-label={t('inventory.status')} value={filter} onChange={e => { setFilter(e.target.value); setVisible(6) }}>
           <option value="">{t('billing.all')}</option>
@@ -133,14 +140,14 @@ function BookingDetail({ id, owner }: { id: string; owner: number }) {
   return <StayCard item={detail.data} detail refresh={detail.refetch} />
 }
 
-export default function BookingPage({ history = false }: { history?: boolean }) {
+export default function BookingPage({ history = false, refunds = false }: { history?: boolean; refunds?: boolean }) {
   const { t } = useTranslation()
   const { id } = useParams()
   const { pathname, search, hash } = useLocation()
   const user = useAuthStore(s => s.user)
   const generation = useAuthStore(s => s.generation)
   const cache = useQueryClient()
-  const title = t(id ? 'booking.detail' : history ? 'booking.invoices' : 'booking.mine')
+  const title = t(refunds ? 'refund.page' : id ? 'booking.detail' : history ? 'booking.invoices' : 'booking.mine')
   usePageTitle(title)
   if (!user || user.role !== 'CUSTOMER') return null
   // Discard payOS redirect parameters. Only authenticated API responses drive the UI.
@@ -159,7 +166,10 @@ export default function BookingPage({ history = false }: { history?: boolean }) 
         <button className="text-action" onClick={refresh}><RefreshCw size={14} />{t('admin.refresh')}</button>
       </div>
       <h1 className="section-title">{title}</h1>
-      {!id ? <BookingList key={pathname} history={history} owner={user.id} /> : bookingId.safeParse(id).success
+      {refunds ? <>
+        <div className="stay-controls"><BookingTabs history={false} refunds /></div>
+        <RefundList />
+      </> : !id ? <BookingList key={pathname} history={history} owner={user.id} /> : bookingId.safeParse(id).success
         ? <BookingDetail key={id} id={id} owner={user.id} /> : <EmptyState message={t('errors.notFound')} />}
     </section>
   )

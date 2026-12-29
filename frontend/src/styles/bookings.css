@@ -129,5 +129,18 @@
 .refund-panel { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem; padding:1rem; background:#f8f3e9; color:#59432d; }
 .refund-form, .refund-form > label:not(.ant-checkbox-wrapper) { display:grid; gap:.65rem; }
 .refund-form { margin-block:1rem; }
-.refund-form .ant-select { width:100%; }
 .refund-form [role=alert] { color:#982326; }
+
+.stay-controls nav { flex-wrap:wrap; row-gap:0; }
+.refund-card { padding:var(--pad); }
+.refund-card h2 { font-size:1.1rem; font-weight:600; margin-block:.75rem; }
+.refund-card .refund-form { max-width:36rem; gap:1rem; }
+.refund-card .ant-input { min-height:42px; font-size:16px; }
+.refund-card button:disabled { opacity:.55; cursor:not-allowed; }
+.refund-panel .button { min-height:42px; padding:.7rem 1rem; font-size:14px; }
+@media (max-width:520px) {
+  .stay-controls nav { column-gap:12px; }
+  .stay-controls nav a svg { display:none; }
+  .refund-card .button { width:100%; }
+}
+@media print { .refund-form, .refund-card { display:none; } }

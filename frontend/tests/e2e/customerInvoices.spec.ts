@@ -215,8 +215,8 @@ test('customer supplies a refund account and sees only the masked suffix', async
   await page.locator('.refund-notice a').click()
   await page.getByRole('button',{name:'Nhập tài khoản nhận tiền'}).click()
   const modal = page.getByRole('dialog')
+  await modal.getByRole('combobox').click()
   await modal.getByRole('combobox').fill('Vietcombank')
-  await page.getByText('Vietcombank',{exact:true}).click()
   await modal.getByLabel('Số tài khoản',{exact:true}).fill('00123456789')
   await modal.getByLabel('Tên chủ tài khoản').fill('TEST CUSTOMER')
   const send = modal.getByRole('button',{name:'Gửi thông tin'})
@@ -225,4 +225,62 @@ test('customer supplies a refund account and sees only the masked suffix', async
   await send.click()
   await expect(page.locator('.refund-panel')).toContainText('•••• 6789')
   await expect(page.locator('body')).not.toContainText('00123456789')
+})
+
+test('refund tab accepts bank details independently of the invoice list', async ({page}) => {
+  await historyApi(page)
+  let saved = false
+  await page.route('**/api/invoices/refunds', route => route.fulfill({json:{success:true,data:[{
+    bookingId:active, amount:600000, revision:saved ? past : '', status:saved ? 'ready' : 'missing',
+    suffix:saved ? '6789' : null,
+  }]}}))
+  await page.route('**/api/invoices/refunds/' + active, route => {
+    expect(route.request().postDataJSON().account).toEqual({
+      bank:'970436',number:'00123456789',holder:'TEST CUSTOMER',
+    })
+    saved = true
+    return route.fulfill({json:{success:true,data:null}})
+  })
+  await page.setViewportSize({width:375,height:800})
+  await signIn(page,'/bookings')
+  await page.locator('.stay-controls a[href="/bookings/refunds"]').click()
+  await expect(page.getByRole('heading',{name:'Tài khoản nhận hoàn cọc'})).toBeVisible()
+  const form = page.locator('.refund-card')
+  await form.getByRole('combobox').click()
+  await form.getByRole('combobox').fill('Viet')
+  await expect(form.getByRole('alert')).toBeVisible()
+  await form.getByRole('combobox').fill('vietcombank')
+  await expect(form.getByRole('alert')).toHaveCount(0)
+  const number = form.getByLabel('Số tài khoản',{exact:true})
+  await number.fill('123')
+  await expect(form.getByRole('alert')).toBeVisible()
+  await number.fill('00123456789')
+  await form.getByLabel('Tên chủ tài khoản').fill('TEST CUSTOMER')
+  await form.getByRole('checkbox').check()
+  await form.getByRole('button',{name:'Gửi thông tin'}).click()
+  await expect(form).toContainText('•••• 6789')
+  await expect(form.getByRole('combobox')).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+})
+
+test('refund page distinguishes a failed request from an empty queue', async ({page}) => {
+  await adminApi(page,'CUSTOMER')
+  let offline = true
+  await page.route('**/api/invoices/refunds', route => offline
+    ? route.fulfill({status:503})
+    : route.fulfill({json:{success:true,data:[]}}))
+  await signIn(page,'/bookings/refunds')
+  await expect(page.locator('.refund-panel')).toContainText('Không tải được')
+  offline = false
+  await page.locator('.refund-panel button').click()
+  await expect(page.locator('.refund-panel')).toContainText('Hiện chưa có khoản hoàn cọc')
+})
+
+test('customer can open refund accounts directly from the avatar', async ({page}) => {
+  await adminApi(page,'CUSTOMER')
+  await signIn(page,'/account')
+  await page.locator('.avatar-trigger').click()
+  await page.locator('.account-popover a[href="/bookings/refunds"]').click()
+  await expect(page).toHaveURL(/\/bookings\/refunds$/u)
+  await expect(page.locator('.refund-panel')).toContainText('Hiện chưa có khoản hoàn cọc')
 })

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, CalendarDays, KeyRound, LogOut, ReceiptText } from 'lucide-react'
+import { ArrowLeft, CalendarDays, KeyRound, Landmark, LogOut, ReceiptText } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Loading, QueryError } from '../../components/common/QueryState'
@@ -45,6 +45,9 @@ export default function AccountPage({ staff = false }: { staff?: boolean }) {
             </Link>}
             {user.role === 'CUSTOMER' && <Link className="text-action" to="/bookings/invoices">
               <ReceiptText size={17} />{t('booking.invoices')}
+            </Link>}
+            {user.role === 'CUSTOMER' && <Link className="text-action" to="/bookings/refunds">
+              <Landmark size={17} />{t('refund.page')}
             </Link>}
             {staff && <Link className="button button-dark" to="/admin/invoices">{t('billing.title')}</Link>}
             {staff ? <Link className="button button-dark" to="/"><ArrowLeft size={17} />{t('nav.home')}</Link>
