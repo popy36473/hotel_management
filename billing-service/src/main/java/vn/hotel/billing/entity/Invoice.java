@@ -43,6 +43,16 @@ public class Invoice {
   private boolean frozen;
   private boolean reviewing;
   private Long pendingCode;
+  private Long debtAmount;
+  private Long debtStaff;
+  private String debtReason;
+  private Long debtRoom;
+  private java.time.OffsetDateTime debtAt;
+  private String debtKey;
+
+  public boolean outstanding() {
+    return checkedOutOn != null && "BALANCE_DUE".equals(state);
+  }
 
   public long net(long deposit) {
     return Math.subtractExact(Math.addExact(deposit, finalPaid), refunded);

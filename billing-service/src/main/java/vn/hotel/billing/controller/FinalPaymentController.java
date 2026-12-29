@@ -28,6 +28,12 @@ public class FinalPaymentController {
     return ApiResponse.success(OK, payments.status(user,id,false));
   }
 
+  @PostMapping("/api/invoices/reconciliation/{id}/orders/{code}/refresh")
+  public ResponseEntity<ApiResponse<Balance>> reconcile(@AuthenticationPrincipal Jwt user,
+      @PathVariable String id, @PathVariable long code) {
+    return ApiResponse.success(OK, payments.reconcile(user, id, code));
+  }
+
   @GetMapping(BASE + "/payments/status")
   public ResponseEntity<ApiResponse<Balance>> status(@AuthenticationPrincipal Jwt user, @PathVariable String id) {
     return ApiResponse.success(OK, payments.status(user,id,true));
@@ -54,6 +60,16 @@ public class FinalPaymentController {
   @GetMapping("/internal/invoices/pending-checkouts")
   public java.util.List<String> pendingCheckouts(@RequestParam(defaultValue = "") String after) {
     return payments.pendingCheckouts(after);
+  }
+
+  @PostMapping("/internal/invoices/{id}/freeze-debt")
+  public boolean freezeDebt(@PathVariable String id, @RequestBody FinalPaymentService.Debt debt) {
+    return payments.freezeDebt(id, debt);
+  }
+
+  @GetMapping("/internal/invoices/{id}/frozen-debt")
+  public boolean frozenDebt(@PathVariable String id, @RequestParam long total) {
+    return payments.frozenDebt(id, total);
   }
 
   @PostMapping("/internal/invoices/{id}/freeze")

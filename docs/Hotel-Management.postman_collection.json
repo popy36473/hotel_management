@@ -1,0 +1,218 @@
+{
+  "info": {
+    "name": "Hotel Management · 3.10",
+    "description": "Dùng từng request trên dữ liệu thử và provider giả lập. Điền các biến ở môi trường cục bộ. Không chạy toàn bộ collection cùng lúc. Dùng khóa riêng cho mỗi thao tác.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{adminToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://localhost:8080/api"
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "id",
+      "value": ""
+    },
+    {
+      "key": "due",
+      "value": ""
+    },
+    {
+      "key": "caseId",
+      "value": ""
+    },
+    {
+      "key": "orderCode",
+      "value": ""
+    },
+    {
+      "key": "amount",
+      "value": ""
+    },
+    {
+      "key": "proof",
+      "value": ""
+    },
+    {
+      "key": "checkoutKey",
+      "value": ""
+    },
+    {
+      "key": "cashKey",
+      "value": ""
+    },
+    {
+      "key": "qrKey",
+      "value": ""
+    },
+    {
+      "key": "refundKey",
+      "value": ""
+    },
+    {
+      "key": "applyKey",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Đọc hóa đơn",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/invoices/booking/{{id}}",
+        "header": []
+      }
+    },
+    {
+      "name": "Đọc số dư",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/invoices/booking/{{id}}/payments",
+        "header": []
+      }
+    },
+    {
+      "name": "Trả phòng thông thường",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/bookings/{{id}}/check-out",
+        "header": []
+      }
+    },
+    {
+      "name": "Trả phòng và ghi nợ",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/bookings/{{id}}/check-out-debt",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{checkoutKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Chờ xác nhận từ ngân hàng\",\n  \"expected\": \"{{due}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Công nợ và đối soát",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/invoices/reconciliation",
+        "header": []
+      }
+    },
+    {
+      "name": "Kiểm tra với payOS",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/invoices/reconciliation/{{id}}/{{caseId}}/payos",
+        "header": []
+      }
+    },
+    {
+      "name": "Đối soát đơn chờ",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/invoices/reconciliation/{{id}}/orders/{{orderCode}}/refresh",
+        "header": []
+      }
+    },
+    {
+      "name": "Thu tiền mặt",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/invoices/booking/{{id}}/payments/cash",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{cashKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"expected\": \"{{due}}\",\n  \"tendered\": \"{{due}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Tạo QR với provider giả lập",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/invoices/booking/{{id}}/payments/payos",
+        "header": [
+          {
+            "key": "Idempotency-Key",
+            "value": "{{qrKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Xác nhận hoàn tiền bên ngoài hệ thống",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/invoices/reconciliation/{{id}}/{{caseId}}/resolve",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{refundKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"decision\": \"REFUND\",\n  \"expectedAmount\": \"{{amount}}\",\n  \"method\": \"BANK_TRANSFER\",\n  \"proof\": \"{{proof}}\",\n  \"note\": \"Đã kiểm tra chứng từ hoàn tiền\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Ghi có từ webhook đã đối soát",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/invoices/reconciliation/{{id}}/{{caseId}}/resolve",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{applyKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"decision\": \"APPLY\",\n  \"expectedAmount\": \"{{amount}}\",\n  \"method\": \"PAYOS\",\n  \"note\": \"Đã đối chiếu mã tham chiếu\"\n}"
+        }
+      }
+    }
+  ]
+}

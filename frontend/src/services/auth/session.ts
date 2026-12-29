@@ -64,6 +64,8 @@ export function installAuth(queries: QueryClient) {
       || (config.method === 'put' && /^\/invoices\/booking\/[\da-f-]{36}\/items\/[\da-f-]{36}$/iu.test(path))
       || /^\/invoices\/booking\/[\da-f-]{36}(?:\/(?:items|balance|payments(?:\/(?:cash|payos|status))?))?$/iu.test(path)
       || /^\/bookings\/[\da-f-]{36}\/check-(?:in|out)$/iu.test(path)
+      || (config.method === 'post' && /^\/bookings\/[\da-f-]{36}\/check-out-debt$/iu.test(path))
+      || (config.method === 'post' && /^\/invoices\/reconciliation\/[\da-f-]{36}\/orders\/\d+\/refresh$/iu.test(path))
       || /^\/payments\/bookings\/[\da-f-]{36}(?:\/link)?$/iu.test(path)
       || inventoryWrite || inventoryRead
     if (config.baseURL !== '/api' || !needsAuth) {

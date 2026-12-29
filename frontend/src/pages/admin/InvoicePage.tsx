@@ -1,5 +1,6 @@
 import { CancelBooking } from '../../components/common/CancelBooking'
 import { Settlement } from '../../components/admin/invoices/Settlement'
+import { DebtCheckout } from '../../components/admin/invoices/DebtCheckout'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Skeleton } from 'antd'
@@ -74,7 +75,7 @@ function Sheet({ row, guest, quantity, clearSuccess }: {
         <div><dt>{t('billing.extras')}</dt><dd><Money value={bill.extras} /></dd></div>
         <div><dt>{t('billing.total')}</dt><dd><Money value={bill.total} /></dd></div>
         <div><dt>{t('billing.paid')}</dt><dd><Money value={bill.deposit_status === 'REVIEW' ? null : bill.netPaid ?? bill.deposit_paid} /></dd></div>
-        {!!bill.refunded && <div><dt>Đã hoàn</dt><dd><Money value={bill.refunded} /></dd></div>}
+        {!!bill.refunded && <div><dt>{t('debt.refund')}</dt><dd><Money value={bill.refunded} /></dd></div>}
         {!!bill.overpayment && <div className="bill-excess"><dt>{t('billing.excess')}</dt><dd><Money value={bill.overpayment} /></dd></div>}
         <div><dt>{t('billing.due')}</dt><dd><Money value={bill.balance_due} /></dd></div>
       </dl>
@@ -84,6 +85,7 @@ function Sheet({ row, guest, quantity, clearSuccess }: {
 
 function Detail({ id }: { id: string }) {
   const { t } = useTranslation()
+  const location = useLocation()
   const generation = useAuthStore(s => s.generation)
   const admin = useAuthStore(s => s.user?.role === 'ADMIN')
   const quantity = useInvoiceQuantity(id)
@@ -95,7 +97,7 @@ function Detail({ id }: { id: string }) {
       const row = await invoiceService.detail(id, signal)
       // A cancelled link may have no payment webhook. Ask Billing once on entry,
       // then poll only the invoice while waiting for a confirmed receipt.
-      if (row.bill?.pendingPayment && !row.bill.reviewing && !client.getQueryData(queryKey)) {
+      if (row.bill?.pendingPayment && (admin || row.booking.state === 'CHECKED_IN') && !row.bill.reviewing && !client.getQueryData(queryKey)) {
         const status = await settlement(id, generation).read(true, signal).catch(() => null)
         signal.throwIfAborted()
         if (status && !status.pending) return invoiceService.detail(id, signal)
@@ -137,7 +139,7 @@ function Detail({ id }: { id: string }) {
       <RefreshButton busy={isFetching || guests.busy || quantity.busy} refresh={() => { quantity.reset(); void refetch(); guests.refresh() }} />
       {data && <CancelBooking key={data.booking.state} item={data.booking} staff />}
       {admin && data?.bill && (data.bill.reviewing || data.bill.pendingPayment || !!data.bill.overpayment
-        || ['REFUND_PENDING','REFUNDED','AWAITING_DEPOSIT'].includes(data.bill.state)) &&
+        || ['BALANCE_DUE','REFUND_PENDING','REFUNDED','AWAITING_DEPOSIT'].includes(data.bill.state)) &&
         <Link className="admin-btn" to={'/admin/reconciliation?booking=' + id}>{t('admin.reconciliation')}</Link>}
       {ready && <button type="button" className="admin-btn" disabled={guests.busy || quantity.busy} onClick={() => window.print()}>
         <Printer size={16} />{t('billing.print')}
@@ -163,7 +165,14 @@ function Detail({ id }: { id: string }) {
             {checkIn && !today && <span className="bill-date-note">{t('billing.arrivalOnly')}</span>}
             {checkIn && today && <button type="button" className="admin-btn primary" onClick={() => open('check-in')}>
               <LogIn size={16} />{t('billing.actions.check-in')}</button>}
-            {data.bill && <Settlement bill={data.bill} active={checkOut && !recovering} />}
+            {admin && checkOut && !recovering && data.bill?.state === 'DEPOSIT_PAID' &&
+              data.bill.deposit_status === 'PAID' && !!data.bill.balance_due &&
+              <DebtCheckout key={String(data.bill.balance_due) + String(data.bill.pendingPayment) + String(data.bill.reviewing)}
+                id={id} due={data.bill.balance_due} blocked={!!data.bill.pendingPayment || !!data.bill.reviewing} />}
+            {data.bill && (admin || data.bill.state !== 'BALANCE_DUE') &&
+              <Settlement bill={data.bill} openDebt={admin && location.state?.collect === true}
+                active={(checkOut && !recovering) ||
+                (admin && data.booking.state === 'CHECKED_OUT' && data.bill.state === 'BALANCE_DUE')} />}
             {recovering && <p role="status">{t('billing.checkoutPending')}</p>}
             {checkOut && !recovering && <button disabled={data.bill?.balance_due !== 0n || !!data.bill.reviewing || !!data.bill.pendingPayment || !!data.bill.overpayment || data.bill.deposit_status !== 'PAID'} type="button" className="admin-btn primary" onClick={() => open('check-out')}>
               <LogOut size={16} />{t('billing.actions.check-out')}</button>}

@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 import vn.hotel.booking.client.BillingClient;
 import vn.hotel.booking.service.BookingService;
 
-/** Billing removes an invoice from this scan when it consumes booking.checked-out. */
+/** Both paid and admin-authorized debt freezes remain here until booking.checked-out is consumed. */
 @Slf4j
 @Component
 @RequiredArgsConstructor

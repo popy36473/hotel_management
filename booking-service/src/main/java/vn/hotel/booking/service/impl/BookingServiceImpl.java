@@ -15,6 +15,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import vn.hotel.booking.client.AvailabilityClient;
+import vn.hotel.booking.client.BillingClient;
+import vn.hotel.booking.dto.request.DebtCheckout;
 import vn.hotel.booking.client.GuestClient;
 import vn.hotel.booking.client.HotelClient;
 import vn.hotel.booking.dto.request.BookingRequest;
@@ -42,7 +44,7 @@ public class BookingServiceImpl implements BookingService {
   private final HotelClient hotel;
   private final GuestClient guests;
   private final Events events;
-  private final vn.hotel.booking.client.BillingClient billing;
+  private final BillingClient billing;
 
   @Override
   public BookingResponse create(Long customer, String key, BookingRequest request) {
@@ -216,21 +218,40 @@ public class BookingServiceImpl implements BookingService {
   @Override
   public void checkOut(Jwt user, String id) {
     require(staff(user));
-    completeCheckout(lock(id));
+    completeCheckout(lock(id), false);
+  }
+
+  @Override
+  public void checkOutDebt(Jwt user, String id, String key, DebtCheckout debt) {
+    Guard.requireAdmin(user);
+    check(key.matches("[A-Za-z0-9_-]{8,80}") && !debt.reason().isBlank()
+        && debt.reason().length() <= 240 && debt.expected().signum() > 0);
+    Booking b = lock(id);
+    check("CHECKED_IN".equals(b.getState()) || "CHECKED_OUT".equals(b.getState()));
+    var instruction = new BillingClient.Debt(b.getCustomer(), b.getRoomId(), b.getTotal(),
+        debt.expected().longValueExact(), Guard.userId(user), debt.reason().strip(), key);
+    check(Boolean.TRUE.equals(billing.freezeDebt(id, instruction)));
+    if ("CHECKED_IN".equals(b.getState())) releaseRoom(b);
   }
 
   @Override
   public void resumeFrozenCheckout(String id) {
     // Only called with IDs from Billing's durable freeze list. Each retry has its own transaction.
-    completeCheckout(lock(id));
+    completeCheckout(lock(id), true);
   }
 
-  private void completeCheckout(Booking b) {
+  private void completeCheckout(Booking b, boolean recovery) {
     if ("CHECKED_OUT".equals(b.getState())) return;
     check("CHECKED_IN".equals(b.getState()));
     String id = b.getId();
-    // Revalidate the balance on every retry. Do not release nights until Hotel has blocked the room.
-    check(Boolean.TRUE.equals(billing.freeze(id, b.getTotal())));
+    if (!recovery || !billing.frozenDebt(id, b.getTotal())) {
+      check(Boolean.TRUE.equals(billing.freeze(id, b.getTotal())));
+    }
+    releaseRoom(b);
+  }
+
+  private void releaseRoom(Booking b) {
+    String id = b.getId();
     hotel.requestCleaning(b.getRoomId(), id);
     inventory.release(id);
     transition(b, "CHECKED_OUT", "booking.checked-out");

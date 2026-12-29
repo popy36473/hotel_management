@@ -625,6 +625,177 @@ class DepositTest {
     assertNotNull(finals.reserve(desk,id,"second-key"));
   }
 
+  private void checkoutDebt() {
+    var decision = new FinalPaymentService.Debt(5,8,100001,70000,22,"outage","debt-key");
+    assertTrue(finals.freezeDebt(id,decision));
+    assertTrue(finals.freezeDebt(id,decision));
+    invoices.flush();
+    assertTrue(finals.frozenDebt(id,100001));
+    assertTrue(finals.pendingCheckouts("").contains(id));
+    var event = Event.of(id,5L,4,100001,false).withCheckout(Instant.now().getEpochSecond());
+    billing.handle("booking.checked-out",event);
+    billing.handle("booking.checked-out",event);
+    invoices.flush();
+    assertFalse(finals.pendingCheckouts("").contains(id));
+    assertEquals("BALANCE_DUE",billing.invoice(owner,id).state());
+    assertEquals(70000,reconciliation().queue(adminUser).debts().getFirst().due());
+  }
+
+  @Test
+  void debtCheckoutAndCashDoNotInventReceipts() {
+    service.checkout(owner,id);
+    service.webhook("valid");
+    assertThrows(ResponseStatusException.class, () -> finals.freeze(id,100001));
+    assertThrows(ResponseStatusException.class, () -> finals.freezeDebt(id,
+        new FinalPaymentService.Debt(5,8,100001,1,22,"stale","debt-key")));
+    checkoutDebt();
+    assertEquals(403,assertThrows(ResponseStatusException.class, () ->
+        finals.cash(desk,id,"cash-key",70000,70000)).getStatusCode().value());
+    assertThrows(ResponseStatusException.class, () -> finals.reserve(desk,id,"payos-key"));
+    var day = AnalyticsRange.today();
+    var analytics = new InvoiceAnalyticsRepository(db);
+    var period = new AnalyticsRange(day,day);
+    assertEquals("30001",analytics.summary(period).refunds().net());
+    finals.cash(adminUser,id,"cash-key",70000,70000);
+    finals.cash(adminUser,id,"cash-key",70000,70000);
+    invoices.flush();
+    assertEquals("SETTLED",billing.invoice(owner,id).state());
+    assertEquals("100001",analytics.summary(period).refunds().net());
+    assertTrue(reconciliation().queue(adminUser).debts().isEmpty());
+    assertEquals(2,reconciliation().queue(adminUser).activities().size());
+  }
+
+  @Test
+  void lateVerifiedWebhookSettlesExpiredPendingDebtOnce() {
+    long code = qr();
+    checkoutDebt();
+    db.update("update final_payments set expires_at=1 where order_code=?",code);
+    assertTrue(reconciliation().queue(adminUser).debts().getFirst().blocked());
+    assertThrows(ResponseStatusException.class, () -> finals.cash(adminUser,id,"cash-key",70000,70000));
+    when(payos.lookup(code)).thenReturn(new PaymentProvider.Remote(code,70001,"wrong","EXPIRED",0L),
+        new PaymentProvider.Remote(code,70000,"qr","PAID",70000L));
+    assertThrows(ResponseStatusException.class, () -> finals.reconcile(adminUser,id,code));
+    assertEquals(70000,finals.reconcile(adminUser,id,code).due());
+    service.webhook("final");
+    service.webhook("final");
+    assertEquals(100001,finals.status(adminUser,id,false).netPaid());
+    assertEquals("SETTLED",billing.invoice(owner,id).state());
+  }
+
+  @Test
+  void closedZeroOrderAllowsCashThenLateTransferNeedsRefund() {
+    long code = qr();
+    checkoutDebt();
+    when(payos.lookup(code)).thenReturn(new PaymentProvider.Remote(code,70000,"qr","EXPIRED",0L));
+    assertNull(finals.reconcile(adminUser,id,code).pending());
+    assertNull(finals.reconcile(adminUser,id,code).pending());
+    finals.cash(adminUser,id,"cash-key",70000,70000);
+    service.webhook("final");
+    service.webhook("final");
+    invoices.flush();
+    var queue = reconciliation().queue(adminUser);
+    assertTrue(queue.cases().getFirst().isPayable());
+    assertEquals(1,queue.cases().size());
+    reconciliation().resolve(adminUser,id,queue.cases().getFirst().caseId(),"refund-extra",refund(70000));
+    assertEquals("SETTLED",billing.invoice(owner,id).state());
+    assertEquals(100001,finals.status(adminUser,id,false).netPaid());
+  }
+
+  @Test
+  void newDebtQrAcceptsOnlyMatchingLink() {
+    service.checkout(owner,id);
+    service.webhook("valid");
+    checkoutDebt();
+    var order = finals.reserve(adminUser,id,"payment-1");
+    when(payos.create(order.code(),70000,id,order.expiresAt())).thenReturn(
+        new PaymentProvider.Link(order.code(),70000,"VND","new","PENDING",URL,"qr"));
+    assertTrue(finals.issue(id,order));
+    assertNull(finals.reserve(adminUser,id,"payment-2"));
+    when(payos.lookup(order.code())).thenReturn(new PaymentProvider.Remote(order.code(),70000,"other","EXPIRED",0L));
+    assertThrows(ResponseStatusException.class, () -> finals.reconcile(adminUser,id,order.code()));
+    assertNotNull(finals.status(adminUser,id,false).pending());
+    when(payos.verify("new")).thenReturn(new PaymentProvider.Receipt(order.code(),70000,"VND","new","newref",true));
+    service.webhook("new");
+    assertEquals("SETTLED",billing.invoice(owner,id).state());
+  }
+
+  @Test
+  void conflictingLookupsNeverReleaseAnOrderAfterFundsWereObserved() {
+    long code = qr();
+    checkoutDebt();
+    var work = reconciliation();
+    var item = work.queue(adminUser).cases().getFirst();
+    when(payos.lookup(code)).thenReturn(new PaymentProvider.Remote(code,70000,"qr","PAID",70000L),
+        new PaymentProvider.Remote(code,70000,"qr","EXPIRED",0L));
+    assertEquals(70000,work.inspect(adminUser,id,item.caseId()).received());
+    assertThrows(ResponseStatusException.class, () -> finals.reconcile(adminUser,id,code));
+    assertThrows(ResponseStatusException.class, () -> finals.reconcile(desk,id,code));
+    assertNull(finals.status(adminUser,id,false).pending().url());
+    assertThrows(ResponseStatusException.class, () -> finals.cash(adminUser,id,"cash-test",70000,70000));
+  }
+
+  @Test
+  void webhookBetweenFreezeAndCheckoutIsNotLostOnEventReplay() {
+    qr();
+    finals.freezeDebt(id,new FinalPaymentService.Debt(5,8,100001,70000,22,"outage","debt-key"));
+    service.webhook("final");
+    assertTrue(finals.frozenDebt(id,100001));
+    var event = Event.of(id,5L,4,100001,false).withCheckout(Instant.now().getEpochSecond());
+    billing.handle("booking.checked-out",event);
+    billing.handle("booking.checked-out",event);
+    service.webhook("final");
+    assertEquals("SETTLED",billing.invoice(owner,id).state());
+    assertEquals(100001,billing.invoice(owner,id).netPaid());
+  }
+
+  @Test
+  void timeoutThenSignedReceiptRequiresMatchingProviderEvidence() {
+    service.checkout(owner,id);
+    service.webhook("valid");
+    var code = finals.reserve(desk,id,"lost-link").code();
+    checkoutDebt();
+    String link = "b".repeat(32);
+    when(payos.verify("signed")).thenReturn(new PaymentProvider.Receipt(code,70000,"VND",link,"signed-ref",true));
+    service.webhook("signed");
+    invoices.flush();
+    var work = reconciliation();
+    var item = work.queue(adminUser).cases().getFirst();
+    assertFalse(item.isEligible());
+    var action = new ReconciliationService.Decision("APPLY", java.math.BigDecimal.valueOf(70000),
+        "PAYOS", null, "Matched transfer");
+    when(payos.lookup(code)).thenReturn(new PaymentProvider.Remote(code,70000,link,"PAID",70000L),
+        new PaymentProvider.Remote(code,70000,link,"PAID",70000L,
+            java.util.List.of(new PaymentProvider.Transfer("signed-ref",70000L))));
+    assertThrows(ResponseStatusException.class, () -> work.resolve(adminUser,id,item.caseId(),"apply-ref",action));
+    assertEquals(70000,billing.invoice(owner,id).balanceDue());
+    work.resolve(adminUser,id,item.caseId(),"apply-ref",action);
+    service.webhook("signed");
+    assertEquals("SETTLED",billing.invoice(owner,id).state());
+    assertEquals(100001,billing.invoice(owner,id).netPaid());
+  }
+
+  @Test
+  void overpaymentRemainsUnallocatedUntilVerifiedAndRefunded() {
+    long code = qr();
+    checkoutDebt();
+    var excess = new PaymentProvider.Receipt(code,71000,"VND","qr","extra",true);
+    finals.receive(excess);
+    invoices.flush();
+    var work = reconciliation();
+    var item = work.queue(adminUser).cases().getFirst();
+    assertEquals(71000,item.amount());
+    assertEquals(70000,item.expected());
+    assertTrue(work.queue(adminUser).debts().getFirst().blocked());
+    var transfers = java.util.List.of(new PaymentProvider.Transfer("extra",71000L));
+    when(payos.lookup(code)).thenReturn(new PaymentProvider.Remote(code,70000,"qr","PENDING",71000L,transfers),
+        new PaymentProvider.Remote(code,70000,"qr","PAID",71000L,transfers));
+    assertThrows(ResponseStatusException.class, () -> work.resolve(adminUser,id,item.caseId(),"return-1",refund(71000)));
+    work.resolve(adminUser,id,item.caseId(),"return-1",refund(71000));
+    finals.receive(excess);
+    assertEquals(70000,finals.status(adminUser,id,false).due());
+    assertFalse(finals.status(adminUser,id,false).review());
+  }
+
   private long qr() {
     service.checkout(owner,id);
     service.webhook("valid");

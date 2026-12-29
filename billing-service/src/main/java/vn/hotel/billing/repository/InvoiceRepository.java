@@ -12,7 +12,7 @@ public interface InvoiceRepository extends JpaRepository<Invoice, String> {
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   Optional<Invoice> findLockedByBookingId(String bookingId);
 
-  // A committed freeze is proof of a paid checkout request, even if the HTTP reply was lost.
+  // Paid and debt freezes both retain DEPOSIT_PAID until the checkout event arrives.
   @Query(value = """
       select booking_id from invoices
       where frozen = true and checked_out_on is null and state = 'DEPOSIT_PAID'

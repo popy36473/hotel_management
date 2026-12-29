@@ -123,6 +123,31 @@ class FinalPaymentRaceTest {
     }
   }
 
+  @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  void simultaneousDebtCollectionsCreditOnlyOnce() throws Exception {
+    var id = UUID.randomUUID().toString();
+    db.update("""
+        insert into invoices(booking_id,customer,room_total,extras,state,rev,checked_out_on,frozen)
+        values (?,5,5000,0,'BALANCE_DUE',4,current_date,true)
+        """,id);
+    db.update("""
+        insert into booking_deposits(order_code,booking_id,amount,status,expires_at,version)
+        values(130,?,1500,'PAID',0,0)
+        """,id);
+    var payments = new FinalPaymentService(invoices,deposits,db,mock(PaymentProvider.class),mock(BookingClient.class));
+    var tx = new TransactionTemplate(manager);
+    var start = new CyclicBarrier(2);
+    try (var pool = Executors.newFixedThreadPool(2)) {
+      var results = java.util.stream.Stream.of("7","8").map(staff -> pool.submit(() -> {
+        var admin = Jwt.withTokenValue("test").header("alg","none").subject(staff).claim("role","ADMIN").build();
+        return attempt(start,tx,() -> payments.cash(admin,id,"cash-key-"+staff,3500,3500));
+      })).toList();
+      assertNotEquals(results.getFirst().get(10,TimeUnit.SECONDS),results.getLast().get(10,TimeUnit.SECONDS));
+      assertEquals(3500,invoices.findById(id).orElseThrow().getFinalPaid());
+    }
+  }
+
   private boolean attempt(CyclicBarrier barrier, TransactionTemplate tx, Runnable operation) throws Exception {
     barrier.await(5, TimeUnit.SECONDS);
     try {

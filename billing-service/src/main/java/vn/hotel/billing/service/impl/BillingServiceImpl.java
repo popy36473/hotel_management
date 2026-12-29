@@ -48,6 +48,10 @@ public class BillingServiceImpl implements BillingService {
     if (!events.first(event)) return;
     Invoice invoice = invoices.findLockedByBookingId(event.id()).orElseGet(Invoice::new);
     if (invoice.getRev() >= event.revision()) return;
+    if (invoice.getDebtAt() != null && "booking.checked-out".equals(topic)) {
+      check(event.checkedOutAt() != null && invoice.getCustomer().equals(event.owner())
+          && invoice.getRoomTotal() == event.amount());
+    }
     invoice.setBookingId(event.id());
     invoice.setCustomer(event.owner());
     invoice.setRoomTotal(event.amount());

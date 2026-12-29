@@ -645,11 +645,89 @@ test('admin verifies a QR and records a single refund only with proof', async ({
   await expect(page.locator('.recon-record')).toContainText('CT-0089')
   expect(history).toMatchObject([{ decision: 'REFUND', proof: 'CT-0089', method: 'BANK_TRANSFER' }])
   await page.setViewportSize({ width: 360, height: 800 })
-  await page.getByRole('button', { name: /Theo dõi QR/u }).click()
+  await page.getByRole('button', { name: /Chờ đối soát/u }).click()
   await card.getByRole('button', { name: 'Kiểm tra payOS' }).click()
   await expect(card).toContainText('Không thu thêm')
   await expect(card.getByRole('button')).toHaveCount(1)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+})
+
+test('debt checkout confirms amount and reason, then exposes collection only to admin', async ({ page }) => {
+  const { booking, invoice } = await billingApi(page)
+  booking.state = 'CHECKED_IN'
+  await page.route('**/api/bookings/' + id + '/check-out-debt', route => {
+    expect(route.request().headers().authorization).toMatch(/^Bearer test-access-/u)
+    expect(route.request().headers()['idempotency-key']).toBeTruthy()
+    expect(route.request().postDataJSON()).toEqual({ reason: 'Chờ ngân hàng', expected: '750000' })
+    booking.state = 'CHECKED_OUT'
+    Object.assign(invoice, { state: 'BALANCE_DUE', frozen: true })
+    return route.fulfill({ json: { success: true, data: null } })
+  })
+  await signIn(page,url)
+  await page.getByRole('button', { name: 'Trả phòng và ghi nợ' }).click()
+  const dialog = page.getByRole('dialog')
+  const submit = dialog.getByRole('button', { name: 'Trả phòng và ghi nợ' })
+  await expect(submit).toBeDisabled()
+  await expect(dialog).toContainText('750.000')
+  await dialog.getByRole('textbox').fill('Chờ ngân hàng')
+  await dialog.getByText(/Tôi xác nhận trả phòng/u).click()
+  await expect(dialog.getByRole('checkbox')).toBeChecked()
+  await submit.click()
+  await expect(page.getByRole('button', { name: 'Thanh toán công nợ' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Trả phòng và ghi nợ' })).toHaveCount(0)
+})
+
+test('admin filters receivables by guest and opens the correct invoice', async ({ page }) => {
+  const { booking, invoice } = await billingApi(page)
+  booking.state = 'CHECKED_OUT'
+  invoice.state = 'BALANCE_DUE'
+  await page.route('**/api/invoices/reconciliation', route => route.fulfill({ json: { success: true, data: {
+    debts: [{ bookingId: id, customer: 1, room: 7, total: 1000000, paid: 250000, due: 750000,
+      reason: 'Chờ ngân hàng', staffId: 2, recordedAt: '2026-11-02T02:00:00Z', blocked: false }],
+    activities: [], cases: [], history: [],
+  } } }))
+  await signIn(page, '/admin/reconciliation')
+  await expect(page.locator('.recon-card')).toContainText('Nguyễn Hải An')
+  await page.locator('.recon-search input').fill('hải an')
+  await expect(page.locator('.recon-card')).toContainText('Chờ ngân hàng')
+  await page.getByRole('link', { name: 'Thanh toán công nợ' }).click()
+  await expect(page.getByRole('dialog')).toContainText('750.000')
+  await page.getByRole('dialog').getByText('QR payOS').click()
+  await page.getByRole('button', { name: 'Tạo QR payOS' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Xác nhận tạo QR')
+})
+
+test('stuck order refresh is authenticated, confirmed and keeps a mismatch blocked', async ({ page }) => {
+  await billingApi(page)
+  const orderCode = 2000000000000010
+  let calls = 0
+  await page.route('**/api/invoices/reconciliation**', route => {
+    const req = route.request()
+    expect(req.headers().authorization).toMatch(/^Bearer test-access-/u)
+    if (req.method() === 'POST') {
+      expect(req.url()).toContain('/' + id + '/orders/' + orderCode + '/refresh')
+      calls++
+      return route.fulfill({ status: 409 })
+    }
+    return route.fulfill({ json: { success: true, data: { history: [], cases: [
+      { bookingId: id, orderCode, caseId: 'LINK-' + orderCode, category: 'FINAL_LINK',
+        customer: 1, eligible: false, payable: false, amount: 750000, expected: 750000, issue: 'MISMATCH' },
+    ] } } })
+  })
+  await signIn(page, '/admin/reconciliation')
+  await page.getByRole('button', { name: 'Đối soát và mở khóa nếu an toàn' }).click()
+  expect(calls).toBe(0)
+  await page.getByRole('dialog').getByRole('button', { name: 'Đối soát và mở khóa nếu an toàn' }).click()
+  await expect(page.locator('.recon-card')).toContainText('Chưa xác minh được đơn payOS')
+  expect(calls).toBe(1)
+})
+
+test('desk has no debt checkout action', async ({ page }) => {
+  const api = await billingApi(page, 'RECEPTIONIST')
+  api.booking.state = 'CHECKED_IN'
+  await signIn(page,url)
+  await expect(page.getByRole('button', { name: 'Trả phòng', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Trả phòng và ghi nợ' })).toHaveCount(0)
 })
 
 test('admin can apply a late final payment only after checking the provider', async ({ page }) => {

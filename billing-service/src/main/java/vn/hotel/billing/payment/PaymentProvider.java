@@ -10,6 +10,10 @@ public interface PaymentProvider {
                  boolean successful) {}
   record Transfer(String reference, Long amount) {}
   record Remote(long code, long amount, String id, String status, Long received, java.util.List<Transfer> transfers) {
+    public boolean hasFunds() {
+      return "PAID".equals(status) || !transfers.isEmpty() || (received != null && received > 0);
+    }
+
     public Remote(long code, long amount, String id, String status, Long received) {
       this(code, amount, id, status, received, java.util.List.of());
     }

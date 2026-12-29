@@ -34,3 +34,18 @@
   .recon-controls nav button { flex: 1; padding: .5rem .22rem; font-size: .78rem; }
   .recon-controls nav b { display: block; }
 }
+.recon-totals { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; }
+.recon-totals > div { padding:1.25rem; color:#647080; font-size:.88rem; border-top:3px solid #b69b6a; }
+.recon-totals > div:first-child { border-color:#34736a; }
+.recon-totals strong { display:block; margin-top:.5rem; font-size:clamp(1.15rem,2vw,1.65rem); color:#193649; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.recon-filters { display:flex; flex-wrap:wrap; gap:.75rem; font-size:.85rem; color:#475463; }
+.recon-filters label { display:flex; gap:.5rem; align-items:center; min-width:0; }
+.recon-filters select,.recon-filters input { background:white; border:1px solid #d8dfe3; padding:.5rem; border-radius:.5rem; color:#233c50; min-width:0; max-width:16rem; }
+.recon .ant-pagination { justify-self:center; }
+@media (max-width:760px) {
+  .recon-totals { grid-template-columns:1fr; gap:.5rem; }
+  .recon-totals > div { display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.85rem; }
+  .recon-totals strong { margin:0; }
+  .recon-controls nav { display:grid; grid-template-columns:1fr 1fr; }
+  .recon-filters label { width:100%; justify-content:space-between; }
+}

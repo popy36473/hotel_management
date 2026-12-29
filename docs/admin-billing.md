@@ -1,11 +1,11 @@
-# Quản lý hóa đơn lưu trú · Giai đoạn 3.9
+# Quản lý hóa đơn lưu trú, công nợ và đối soát
 
 ## Kiểm tra trên trình duyệt
 
-1. Dùng cấu hình IntelliJ hiện có cho chín service. Billing cần chạy mã mới để cung cấp số dư. Frontend dùng `npm run dev` trong thư mục `frontend`.
+1. Dùng Docker Compose trên máy thử nghiệm. Frontend được build bằng Node.js và phục vụ qua Nginx. Xem [luồng ghi nợ và bộ API 3.10](debt-api.md).
 2. Đăng nhập ADMIN, mở **Quản lý hóa đơn** (`/admin/invoices`). Tìm theo mã đặt phòng hoặc mã khách, lọc trạng thái rồi chuyển trang. Có thể vào **Đặt phòng** (`/admin/bookings`) và chọn **Xem hóa đơn**.
 3. Đối chiếu tiền phòng, dịch vụ, cọc và số dư tại `/admin/invoices/{bookingId}` với dữ liệu GET trong Network. Chọn **In hóa đơn** để xem bản in. Khi dữ liệu giữa hai service chưa khớp, đợi hệ thống tải lại rồi chọn **Làm mới** nếu cần.
-4. Trên đơn thật chỉ kiểm tra ở chế độ đọc. Dùng bộ Playwright cô lập bên dưới để kiểm tra thêm phí, nhận và trả phòng. Chỉ trả phòng khi Billing xác minh đã thanh toán đủ và không còn giao dịch cần đối soát.
+4. Trên đơn thật chỉ kiểm tra ở chế độ đọc. Dùng bộ Playwright cô lập bên dưới để kiểm tra thêm phí, nhận và trả phòng. Trả phòng thông thường yêu cầu thanh toán đủ. Chỉ ADMIN có thể xác nhận trả phòng kèm ghi nợ.
 
 ## API qua Gateway
 

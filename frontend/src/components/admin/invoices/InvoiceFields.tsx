@@ -41,9 +41,9 @@ export function Customer({ guest }: { guest: InvoiceGuest }) {
 export function InvoiceState({ row }: { row: InvoiceRow }) {
   const { t } = useTranslation()
   const state = row.failed ? 'ERROR' : syncing(row) ? 'SYNC' : row.bill?.state
-  if (row.bill?.reviewing) return <span className="bill-tag is-ERROR">Chờ đối soát</span>
-  if (state === 'DEPOSIT_PAID' && row.bill?.pendingPayment) return <span className="bill-tag is-PENDING">Chờ payOS</span>
+  if (row.bill?.reviewing) return <span className="bill-tag is-ERROR">{t('debt.LOCKED')}</span>
+  if (state === 'DEPOSIT_PAID' && row.bill?.pendingPayment) return <span className="bill-tag is-PENDING">{t('debt.PENDING')}</span>
   if (state === 'DEPOSIT_PAID' && row.bill?.balance_due === 0n && !row.bill.overpayment)
-    return <span className="bill-tag is-PAID">Đã thu đủ</span>
+    return <span className="bill-tag is-PAID">{t('debt.paid')}</span>
   return <span className={'bill-tag is-' + state}>{t('billing.state.' + state)}</span>
 }

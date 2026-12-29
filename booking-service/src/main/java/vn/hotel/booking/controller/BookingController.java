@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import vn.hotel.booking.dto.request.BookingRequest;
 import vn.hotel.booking.dto.request.Cancellation;
+import vn.hotel.booking.dto.request.DebtCheckout;
 import vn.hotel.booking.dto.response.BookingResponse;
 import vn.hotel.booking.dto.response.DeskStay;
 import vn.hotel.booking.service.BookingService;
@@ -75,6 +76,14 @@ public class BookingController {
   public ResponseEntity<ApiResponse<Void>> checkIn(
       @AuthenticationPrincipal Jwt user, @PathVariable String id) {
     service.checkIn(user, id);
+    return ApiResponse.success(OK, null);
+  }
+
+  @PostMapping("/api/bookings/{id}/check-out-debt")
+  public ResponseEntity<ApiResponse<Void>> checkOutDebt(@AuthenticationPrincipal Jwt user,
+      @PathVariable String id, @RequestHeader("Idempotency-Key") String key,
+      @Valid @RequestBody DebtCheckout debt) {
+    service.checkOutDebt(user, id, key, debt);
     return ApiResponse.success(OK, null);
   }
 

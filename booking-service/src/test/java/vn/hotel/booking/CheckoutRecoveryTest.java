@@ -78,6 +78,42 @@ class CheckoutRecoveryTest {
         Integer.class, id);
   }
 
+  @Test
+  void debtRequiresAdminAndSurvivesRestartAfterLostFreezeResponse() {
+    var id = stay(19, "CHECKED_IN", today);
+    var debt = new vn.hotel.booking.dto.request.DebtCheckout("network outage", java.math.BigDecimal.valueOf(350000));
+    assertEquals(403, assertThrows(ResponseStatusException.class,
+        () -> service.checkOutDebt(desk,id,"debt-key",debt)).getStatusCode().value());
+    verifyNoInteractions(billing,hotel,inventory);
+    var instruction = new BillingClient.Debt(1,19,500000,350000,1,"network outage","debt-key");
+    when(billing.freezeDebt(id,instruction)).thenThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE))
+        .thenReturn(true);
+    assertThrows(ResponseStatusException.class, () -> service.checkOutDebt(user("ADMIN"),id,"debt-key",debt));
+    when(billing.pendingCheckouts("")).thenReturn(List.of(id));
+    when(billing.frozenDebt(id,500000)).thenReturn(true);
+    new CheckoutRecovery(billing, service).retry();
+    service.checkOutDebt(user("ADMIN"),id,"debt-key",debt);
+    assertEquals("CHECKED_OUT", service.detail(desk,id).state());
+    verify(hotel).requestCleaning(19L,id);
+    verify(inventory).release(id);
+    assertEquals(1,published(id));
+  }
+
+  @Test
+  void adminCanReleaseRoomWithConfirmedDebt() {
+    var id = stay(20,"CHECKED_IN",today);
+    var invalid = new vn.hotel.booking.dto.request.DebtCheckout("   ",java.math.BigDecimal.valueOf(350000));
+    assertThrows(ResponseStatusException.class, () -> service.checkOutDebt(user("ADMIN"),id,"debt-key",invalid));
+    verifyNoInteractions(billing);
+    var debt = new vn.hotel.booking.dto.request.DebtCheckout("payOS", java.math.BigDecimal.valueOf(350000));
+    when(billing.freezeDebt(eq(id),any())).thenReturn(true);
+    service.checkOutDebt(user("ADMIN"),id,"debt-key",debt);
+    assertEquals("CHECKED_OUT",service.detail(desk,id).state());
+    assertEquals(1,published(id));
+    verify(hotel).requestCleaning(20L,id);
+    verify(inventory).release(id);
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"freeze-response", "cleaning", "release"})
   void resumesOnlyAfterBillingHasDurablyFrozenTheInvoice(String failedStep) {

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Input, Modal, QRCode, Segmented, Spin } from 'antd'
@@ -8,41 +9,45 @@ import { ResubmitRequired } from '../../../services/auth/session'
 import { useAuthStore } from '../../../stores/authStore'
 import { Money } from './InvoiceFields'
 
-const date = (time: string | number) => new Date(time).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
+const date = (time: string | number, locale: string) => new Date(time).toLocaleString(locale, { timeZone: 'Asia/Ho_Chi_Minh' })
 type Props = { bill: Invoice; active: boolean }
 type CashReview = { tendered: bigint; expected: bigint; change: bigint }
 type Action = 'payos' | 'status' | CashReview
 
 function paymentError(error: unknown) {
   if (axios.isAxiosError(error) && error.response?.status === 422) {
-    return 'payOS từ chối tạo liên kết. Bạn có thể thử lại.'
+    return 'settlement.rejected'
   }
-  if (error instanceof ResubmitRequired) return 'Phiên đăng nhập vừa được làm mới. Kiểm tra trạng thái trước khi xác nhận lại.'
+  if (error instanceof ResubmitRequired) return 'settlement.session'
   if (axios.isAxiosError(error) && error.response?.status === 409) {
-    return 'Số dư hoặc trạng thái hóa đơn đã thay đổi. Kiểm tra lại trước khi thu tiền.'
+    return 'settlement.conflict'
   }
-  return 'Chưa xác minh được kết quả. Không thu lại tiền. Hãy kiểm tra trạng thái giao dịch.'
+  return 'settlement.uncertain'
 }
 
-export function Settlement({ bill, active }: Props) {
-  const [mode, setMode] = useState<'pay' | 'history'>()
+export function Settlement({ bill, active, openDebt }: Props & { openDebt?: boolean }) {
+  const { t } = useTranslation()
+  const [mode, setMode] = useState<'pay' | 'history' | undefined>(
+    openDebt && active && bill.state === 'BALANCE_DUE' ? 'pay' : undefined)
   return <>
-    <button className="admin-btn" onClick={() => setMode('history')}>Lịch sử giao dịch</button>
+    <button className="admin-btn" onClick={() => setMode('history')}>{t('settlement.history')}</button>
     {active && bill.deposit_status === 'PAID' && !!bill.balance_due && !bill.reviewing &&
-      <button className="admin-btn primary" onClick={() => setMode('pay')}>Thanh toán</button>}
-    {mode && <Dialog bill={bill} active={active && mode === 'pay'} close={() => setMode(undefined)} />}
+      <button className="admin-btn primary" onClick={() => setMode('pay')}>{bill.state === 'BALANCE_DUE' ? t('debt.collect') : t('settlement.pay')}</button>}
+    {mode && <Dialog bill={bill} active={mode === 'pay' && (active || bill.state === 'SETTLED')} close={() => setMode(undefined)} />}
   </>
 }
 
 function Dialog({ bill, active, close }: Props & { close: () => void }) {
+  const { t, i18n } = useTranslation()
   const id = bill.booking_id
   const generation = useAuthStore(s => s.generation)
   const api = settlement(id, generation)
   const cache = useQueryClient()
-  const [method, setMethod] = useState('Tiền mặt')
+  const [method, setMethod] = useState('cash')
   const [input, setInput] = useState('')
   const [cashKey] = useState(() => crypto.randomUUID())
   const [review, setReview] = useState<CashReview>()
+  const [qrReview, setQrReview] = useState<bigint>()
   const submitting = useRef(false)
   const [expired, setExpired] = useState(false)
   const queryKey = ['settlement', generation, id]
@@ -80,7 +85,7 @@ function Dialog({ bill, active, close }: Props & { close: () => void }) {
   }, [expires, active])
   useEffect(() => {
     if (!data) return
-    for (const group of ['admin-invoice','admin-bills','admin-analytics']) {
+    for (const group of ['admin-invoice','admin-bills','admin-analytics','reconciliation']) {
       void cache.invalidateQueries({ queryKey: [group, generation] })
     }
   }, [data, generation, cache])
@@ -93,82 +98,94 @@ function Dialog({ bill, active, close }: Props & { close: () => void }) {
       submitting.current = true
       mutation.mutate(review)
     }
-    return <Modal open centered title="Xác nhận thu tiền mặt" footer={null} onCancel={back}
+    return <Modal open centered title={t('settlement.cashConfirm')} footer={null} onCancel={back}
       closable={!busy} keyboard={!busy} mask={{ closable: false }}>
       <div className="settlement cash-confirmation" aria-busy={busy}>
-        <small>Hóa đơn · {id}</small>
+        <small>{t('settlement.invoice')} · {id}</small>
         <dl className="bill-totals">
-          <div><dt>Khách đưa</dt><dd><Money value={review.tendered} /></dd></div>
-          <div><dt>Tiền thừa trả khách</dt><dd><Money value={review.change} /></dd></div>
-          <div><dt>Thực thu</dt><dd><Money value={review.expected} /></dd></div>
+          <div><dt>{t('settlement.given')}</dt><dd><Money value={review.tendered} /></dd></div>
+          <div><dt>{t('settlement.change')}</dt><dd><Money value={review.change} /></dd></div>
+          <div><dt>{t('settlement.net')}</dt><dd><Money value={review.expected} /></dd></div>
         </dl>
-        <p>Chỉ xác nhận sau khi đã nhận tiền mặt từ khách.</p>
+        <p>{t('settlement.verify')}</p>
         <div className="cash-confirm-actions">
-          <Button onClick={back} disabled={busy}>Quay lại</Button>
+          <Button onClick={back} disabled={busy}>{t('settlement.back')}</Button>
           <Button type="primary" loading={busy} disabled={query.isFetching} onClick={confirmCash}>
-            {busy ? 'Đang ghi nhận…' : 'Đã nhận tiền'}
+            {busy ? t('settlement.saving') : t('settlement.received')}
           </Button>
         </div>
       </div>
     </Modal>
   }
 
+  if (active && qrReview && due === qrReview && !pending && !data?.review && !data?.frozen && !query.isError) {
+    return <Modal open centered title={t('debt.qrConfirm')} okText={t('settlement.qr')} cancelText={t('settlement.back')}
+      onCancel={() => setQrReview(undefined)} okButtonProps={{disabled: busy || query.isFetching}}
+      onOk={() => { setQrReview(undefined); setExpired(false); mutation.mutate('payos') }}>
+      <p>{t('billing.invoiceId')} · {id}</p>
+      <strong><Money value={qrReview} /></strong>
+    </Modal>
+  }
   const settled = active && due === 0n && !data?.review && !pending && !query.isError
-  return <Modal open centered title={active ? 'Thanh toán cuối kỳ' : 'Lịch sử giao dịch'} footer={null}
+  return <Modal open centered title={active ? t('settlement.final') : t('settlement.history')} footer={null}
     onCancel={close} closable={!busy} keyboard={!busy} mask={{ closable: !busy }}>
     <div className="settlement">
-      <small>Hóa đơn · {id}</small>
+      <small>{t('settlement.invoice')} · {id}</small>
       {query.isPending && <Spin />}
-      {!settled && (query.isError || mutation.isError) && <p role="alert">{paymentError(mutation.error ?? query.error)}</p>}
+      {!settled && (query.isError || mutation.isError) && <p role="alert">{t(paymentError(mutation.error ?? query.error))}</p>}
       {data && <>
         <dl className="bill-totals">
-          <div><dt>Tổng hóa đơn</dt><dd><Money value={data.total} /></dd></div>
-          <div><dt>Phí dịch vụ đã tính</dt><dd><Money value={data.extras} /></dd></div>
-          <div><dt>Cọc đã nhận</dt><dd><Money value={data.deposit} /></dd></div>
-          <div><dt>Đã thanh toán</dt><dd><Money value={data.netPaid} /></dd></div>
-          <div><dt>Còn phải thu</dt><dd><Money value={due} /></dd></div>
+          <div><dt>{t('settlement.total')}</dt><dd><Money value={data.total} /></dd></div>
+          <div><dt>{t('settlement.extras')}</dt><dd><Money value={data.extras} /></dd></div>
+          <div><dt>{t('settlement.deposit')}</dt><dd><Money value={data.deposit} /></dd></div>
+          <div><dt>{t('settlement.netPaid')}</dt><dd><Money value={data.netPaid} /></dd></div>
+          <div><dt>{t('settlement.due')}</dt><dd><Money value={due} /></dd></div>
         </dl>
-        {data.review && <p role="alert">Có giao dịch cần đối soát. Tạm dừng thu và trả phòng.</p>}
+        {data.review && <p role="alert">{t('settlement.review')}</p>}
         {!active ? <>
-          {!data.history.length && <p>Chưa có giao dịch.</p>}
+          {!data.history.length && <p>{t('settlement.empty')}</p>}
           {data.history.map(item => <div className="settlement-entry" key={item.id}>
-            <strong>{item.purpose === 'DEPOSIT' ? 'Cọc' : item.purpose === 'REFUND' ? 'Hoàn tiền' : 'Cuối kỳ'} · {item.method === 'CASH' ? 'Tiền mặt' : item.method === 'BANK_TRANSFER' ? 'Chuyển khoản' : 'payOS'} · {item.status}</strong>
-            <div>{item.purpose === 'REFUND' && '−'}<Money value={item.amount} /> {item.paidAt && ' · ' + date(item.paidAt)}</div>
-            {item.staffId && <small>Nhân viên #{item.staffId} · </small>}
+            <strong>{item.purpose === 'DEPOSIT' ? t('settlement.depositName') : item.purpose === 'REFUND' ? t('settlement.refundName') : t('settlement.finalName')} · {item.method === 'CASH' ? t('settlement.cash') : item.method === 'BANK_TRANSFER' ? t('settlement.bank') : 'payOS'} · {item.status}</strong>
+            <div>{item.purpose === 'REFUND' && '−'}<Money value={item.amount} /> {item.paidAt && ' · ' + date(item.paidAt,i18n.language)}</div>
+            {item.staffId && <small>{t('settlement.staff')} #{item.staffId} · </small>}
             <small>{item.orderCode ?? item.id}</small>
-            {item.change != null && <div>Đã trả lại <Money value={item.change} /></div>}
+            {item.change != null && <div>{t('settlement.returned')} <Money value={item.change} /></div>}
           </div>)}
-        </> : data.review ? null : settled ? <p className="admin-success" role="status">Đã thanh toán đủ.</p>
+        </> : data.review ? null : settled ? <p className="admin-success" role="status">{t('settlement.settled')}</p>
           : pending ? <>
-            <strong>payOS · Hạn {date(pending.expiresAt * 1000)}</strong>
-            {expired ? <p>Đã hết hạn. Kiểm tra trạng thái trước khi tạo mã khác.</p>
+            <strong>payOS · {t('debt.expires')} {date(pending.expiresAt * 1000,i18n.language)}</strong>
+            {expired ? <p>{t('settlement.expired')}</p>
               : pending.url && !query.isError && !(mutation.isError && mutation.variables === 'status') ? <>
                 <QRCode value={pending.qr || pending.url} size={210} />
-                {!pending.qr && <small>Quét bằng camera để mở trang thanh toán payOS.</small>}
+                {!pending.qr && <small>{t('settlement.camera')}</small>}
                 {/* Stay in the authenticated tab. A new noopener tab has no sessionStorage. */}
-                <a href={pending.url} target="_self" referrerPolicy="no-referrer">Mở trang thanh toán payOS</a>
-              </> : <p>Đang xác minh liên kết. Không thu thêm tiền.</p>}
-            <small>Chỉ ghi nhận sau khi máy chủ xác minh webhook payOS.</small>
+                <a href={pending.url} target="_self" referrerPolicy="no-referrer">{t('settlement.link')}</a>
+              </> : <p>{t('settlement.waiting')}</p>}
+            <small>{t('settlement.webhook')}</small>
           </> : !!due && !data.frozen && !query.isError && (!mutation.isError ||
             (axios.isAxiosError(mutation.error) && mutation.error.response?.status === 422)) && <>
-            <Segmented options={['Tiền mặt','QR payOS']} value={method} disabled={busy} onChange={setMethod} />
-            {method === 'Tiền mặt' ? <>
-              <label>Khách đưa (VNĐ)
+            <Segmented options={[{ label: t('settlement.cash'), value: 'cash' },{ label:'QR payOS', value:'payos' }]} value={method} disabled={busy} onChange={setMethod} />
+            {method === 'cash' ? <>
+              <label>{t('settlement.cashInput')}
                 <Input inputMode="numeric" maxLength={16} disabled={busy} value={input} onChange={e => setInput(e.target.value)} />
               </label>
-              <div>Tiền thừa trả khách · <Money value={change} /></div>
-              {input && change == null && <p role="alert">Nhập số tiền nguyên, ít nhất bằng số tiền còn phải thu.</p>}
+              <div>{t('settlement.change')} · <Money value={change} /></div>
+              {input && change == null && <p role="alert">{t('settlement.amountError')}</p>}
               <Button type="primary" disabled={change == null || busy || query.isFetching}
                 onClick={() => {
                   if (change != null && due != null) setReview({ tendered: BigInt(input), expected: due, change })
                 }}>
-                Ghi nhận tiền mặt
+                {t('settlement.cashButton')}
               </Button>
-            </> : <Button type="primary" disabled={busy} onClick={() => { setExpired(false); mutation.mutate('payos') }}>Tạo QR payOS</Button>}
+            </> : <Button type="primary" disabled={busy || query.isFetching} onClick={() => {
+              if (bill.state === 'BALANCE_DUE') return setQrReview(due)
+              setExpired(false)
+              mutation.mutate('payos')
+            }}>{t('settlement.qr')}</Button>}
           </>}
       </>}
-      {settled ? <Button type="primary" onClick={close}>Về hóa đơn</Button>
-        : <Button loading={busy || query.isFetching} onClick={() => mutation.mutate('status')}>Kiểm tra lại trạng thái</Button>}
+      {settled ? <Button type="primary" onClick={close}>{t('settlement.close')}</Button>
+        : <Button loading={busy || query.isFetching} onClick={() => mutation.mutate('status')}>{t('settlement.check')}</Button>}
     </div>
   </Modal>
 }

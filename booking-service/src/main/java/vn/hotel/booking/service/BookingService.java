@@ -32,6 +32,8 @@ public interface BookingService {
 
   void checkOut(Jwt user, String id);
 
+  void checkOutDebt(Jwt user, String id, String key, vn.hotel.booking.dto.request.DebtCheckout debt);
+
   void resumeFrozenCheckout(String id);
 
   void expire();

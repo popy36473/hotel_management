@@ -64,8 +64,8 @@ class ReconciliationApiTest {
   @SuppressWarnings("unchecked")
   void adminReceivesEligibilityWithoutProviderLinkIdentifiers() throws Exception {
     var row = new ReconciliationService.Case("booking","DEPOSIT","DEPOSIT",123,"ref",600000,
-        600000,null,"VND","private-link","private-link");
-    doReturn(List.of(row)).when(db).query(startsWith("select * from reconciliation_cases"),
+        600000,null,"VND","private-link","private-link",5,null,null,null,null,null,null,0);
+    doReturn(List.of(row)).when(db).query(contains("from reconciliation_cases c"),
         any(RowMapper.class), any(Object[].class));
     mvc.perform(get(PATH).header("Authorization",bearer("ADMIN"))).andExpect(status().isOk())
         .andExpect(jsonPath("$.success").value(true))

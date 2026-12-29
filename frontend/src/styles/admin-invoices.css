@@ -185,3 +185,7 @@ fieldset.bill-tools { padding: 0; border: 0; min-width: 0; }
 .cash-confirm-actions .ant-btn { flex: 1 1 auto; }
 .cash-confirm-actions .ant-btn-primary { flex-grow: 3; }
 
+.debt-form { display: grid; gap: 1rem; margin: 1rem 0; }
+.debt-form strong { padding: 1rem; background: #fbf4e6; color: #76501e; border-radius: .75rem; }
+.debt-form textarea { margin-top: .45rem; }
+

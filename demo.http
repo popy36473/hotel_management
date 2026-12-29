@@ -1,4 +1,4 @@
-# IntelliJ HTTP Client. Chạy từ trên xuống sau khi dev.py báo Gateway ready.
+# IntelliJ HTTP Client. Dùng Gateway của Docker Compose trên môi trường thử nghiệm.
 @base = http://127.0.0.1:8080/api
 
 ### 1. Tạo tài khoản thử mới
@@ -79,3 +79,8 @@ Authorization: Bearer {{jwt}}
 ### Kiểm tra biên. Giá bằng mức tối đa vẫn hợp lệ.
 GET {{base}}/rooms?maxPrice=350000
 Authorization: Bearer {{jwt}}
+
+### 3.10. Truy vấn công nợ bằng JWT ADMIN của môi trường thử nghiệm
+# Các thao tác ghi nợ và xác nhận hoàn tiền có trong docs/Hotel-Management.postman_collection.json
+GET {{base}}/invoices/reconciliation
+Authorization: Bearer {{adminToken}}

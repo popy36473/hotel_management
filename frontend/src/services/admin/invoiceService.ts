@@ -15,6 +15,12 @@ export function canCharge(row: InvoiceRow) {
 }
 
 export const invoiceService = {
+  async checkoutDebt(id: string, expected: bigint, reason: string, generation: number, key: string) {
+    const result = await client.post<ApiResponse<unknown>>('/bookings/' + id + '/check-out-debt',
+      { expected: expected.toString(), reason }, { hotelSession: generation, headers: { 'Idempotency-Key': key } })
+    return unwrap(result.data, z.null())
+  },
+
   async detail(id: string, signal: AbortSignal) {
     return readInvoice(await bookingService.detail(id, signal), signal)
   },
