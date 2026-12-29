@@ -48,7 +48,7 @@ def select(paths):
 
     for path in paths or []:
         module, _, file = path.partition("/")
-        if module == "docs" or path in {"README.md", "AGENTS.md"}:
+        if module == "docs" or path in {"README.md", "AGENTS.md", "demo.http"}:
             continue
 
         if path in {"docker-compose.yml", ".env.example"}:

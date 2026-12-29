@@ -88,7 +88,7 @@ services:
       interval: 15s
       timeout: 6s
       retries: 8
-      start_period: 120s
+      start_period: 300s
     networks:
       - backend
     logging:
@@ -121,7 +121,7 @@ services:
       interval: 15s
       timeout: 6s
       retries: 8
-      start_period: 120s
+      start_period: 300s
     networks:
       - frontend_net
       - backend
@@ -168,7 +168,7 @@ services:
       interval: 15s
       timeout: 6s
       retries: 8
-      start_period: 120s
+      start_period: 300s
     networks:
       - backend
     logging:
@@ -210,7 +210,7 @@ services:
       interval: 15s
       timeout: 6s
       retries: 8
-      start_period: 120s
+      start_period: 300s
     networks:
       - backend
     logging:
@@ -252,7 +252,7 @@ services:
       interval: 15s
       timeout: 6s
       retries: 8
-      start_period: 120s
+      start_period: 300s
     networks:
       - backend
     logging:
@@ -294,7 +294,7 @@ services:
       interval: 15s
       timeout: 6s
       retries: 8
-      start_period: 120s
+      start_period: 300s
     networks:
       - backend
     logging:
@@ -336,7 +336,7 @@ services:
       interval: 15s
       timeout: 6s
       retries: 8
-      start_period: 120s
+      start_period: 300s
     networks:
       - backend
     logging:
@@ -384,7 +384,7 @@ services:
       interval: 15s
       timeout: 6s
       retries: 8
-      start_period: 120s
+      start_period: 300s
     networks:
       - backend
     logging:
@@ -426,7 +426,7 @@ services:
       interval: 15s
       timeout: 6s
       retries: 8
-      start_period: 120s
+      start_period: 300s
     networks:
       - backend
     logging:
