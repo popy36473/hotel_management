@@ -48,7 +48,14 @@ def select(paths):
 
     for path in paths or []:
         module, _, file = path.partition("/")
-        if module == "docs" or path in {"README.md", "AGENTS.md", "demo.http"}:
+        # Các file vận hành và tài liệu không được đóng gói vào image.
+        if path == ".github/scripts/postgres.py":
+            compose = True
+            continue
+        if module in {"docs", ".run", ".github"} or path in {
+            "README.md", "AGENTS.md", "demo.http", ".gitignore", "dev.py", "smoke.py",
+            "tools/payos-webhook-proxy.cjs", "frontend/.env.example",
+        }:
             continue
 
         if path in {"docker-compose.yml", ".env.example"}:
@@ -86,7 +93,7 @@ def select(paths):
                 if file.startswith("src/main/resources/db/migration/"):
                     tasks.add(":shared:test")
         else:
-            # Thay đổi chính CI hoặc gặp file chưa có quy tắc.
+            # File mới ngoài các quy tắc có thể ảnh hưởng nhiều module.
             paths = None
             break
 
@@ -112,6 +119,8 @@ def select(paths):
 
 if __name__ == "__main__":
     plan = select(changed_files())
+    print("Gradle:", plan["gradle"] or "Bỏ qua")
+    print("Docker:", ", ".join(plan["images"]) or "Bỏ qua")
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
         for key, value in plan.items():
             text = value if isinstance(value, str) else json.dumps(value)
@@ -123,3 +132,4 @@ if __name__ == "__main__":
         print("- Frontend:", "Chạy" if plan["frontend"] else "Bỏ qua", file=summary)
         print("- PostgreSQL:", "Chạy" if plan["compose"] else "Bỏ qua", file=summary)
         print("- Docker:", ", ".join(plan["images"]) or "Bỏ qua", file=summary)
+
