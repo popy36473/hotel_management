@@ -82,6 +82,7 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:ActiveProcessorCount=2"
       SERVER_ADDRESS: "0.0.0.0"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,prometheus"
       EUREKA_INSTANCE_HOSTNAME: "eureka-service"
     healthcheck:
       test: "curl -fsS http://127.0.0.1:8761/actuator/health > /dev/null"
@@ -106,6 +107,7 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:ActiveProcessorCount=2"
       SERVER_ADDRESS: "0.0.0.0"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,prometheus"
       EUREKA_INSTANCE_HOSTNAME: "api-gateway"
     command: >-
       --eureka.client.service-url.defaultZone=http://eureka-service:8761/eureka/
@@ -145,6 +147,7 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:ActiveProcessorCount=2"
       SERVER_ADDRESS: "0.0.0.0"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,prometheus"
       EUREKA_INSTANCE_HOSTNAME: "identity-service"
       SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/identity_db"
       SPRING_CONFIG_IMPORT: "configtree:/run/hotel/"
@@ -186,6 +189,7 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:ActiveProcessorCount=2"
       SERVER_ADDRESS: "0.0.0.0"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,prometheus"
       EUREKA_INSTANCE_HOSTNAME: "hotel-service"
       SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/hotel_db"
       SPRING_CONFIG_IMPORT: "configtree:/run/hotel/"
@@ -228,6 +232,7 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:ActiveProcessorCount=2"
       SERVER_ADDRESS: "0.0.0.0"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,prometheus"
       EUREKA_INSTANCE_HOSTNAME: "guest-service"
       SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/guest_db"
       SPRING_CONFIG_IMPORT: "configtree:/run/hotel/"
@@ -270,6 +275,7 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:ActiveProcessorCount=2"
       SERVER_ADDRESS: "0.0.0.0"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,prometheus"
       EUREKA_INSTANCE_HOSTNAME: "availability-service"
       SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/availability_db"
       SPRING_CONFIG_IMPORT: "configtree:/run/hotel/"
@@ -312,6 +318,7 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:ActiveProcessorCount=2"
       SERVER_ADDRESS: "0.0.0.0"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,prometheus"
       EUREKA_INSTANCE_HOSTNAME: "booking-service"
       SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/booking_db"
       SPRING_CONFIG_IMPORT: "configtree:/run/hotel/"
@@ -355,6 +362,7 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:ActiveProcessorCount=2"
       SERVER_ADDRESS: "0.0.0.0"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,prometheus"
       EUREKA_INSTANCE_HOSTNAME: "billing-service"
       SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/billing_db"
       SPRING_CONFIG_IMPORT: "configtree:/run/hotel/"
@@ -402,6 +410,7 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:ActiveProcessorCount=2"
       SERVER_ADDRESS: "0.0.0.0"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,prometheus"
       EUREKA_INSTANCE_HOSTNAME: "notification-service"
       SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/notification_db"
       SPRING_CONFIG_IMPORT: "configtree:/run/hotel/"

@@ -1,0 +1,20 @@
+groups:
+  - name: hotel-health
+    interval: 30s
+    rules:
+      - alert: HotelServiceDown
+        expr: probe_success{job="hotel-services"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Health check thất bại liên tục 2 phút'
+          description: 'Kiểm tra {{ $labels.instance }} và log container tương ứng.'
+      - alert: HotelMetricsUnavailable
+        expr: up{job=~"hotel-services|hotel-spring"} == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Không thu thập được dữ liệu'
+          description: '{{ $labels.job }} / {{ $labels.instance }}'

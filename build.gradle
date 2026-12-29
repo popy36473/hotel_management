@@ -18,6 +18,9 @@ subprojects {
         implementation platform('org.springframework.boot:spring-boot-dependencies:3.5.7')
         implementation platform('org.springframework.cloud:spring-cloud-dependencies:2025.0.0')
         implementation 'org.springframework.boot:spring-boot-starter-actuator'
+        if (project.name != 'shared') {
+            runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
+        }
         testImplementation 'org.springframework.boot:spring-boot-starter-test'
         testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
         if (!(project.name in ['eureka-service','shared'])) {

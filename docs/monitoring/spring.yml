@@ -1,0 +1,20 @@
+  - job_name: hotel-spring
+    metrics_path: /actuator/prometheus
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    static_configs:
+      - targets:
+          - eureka-service:8761
+          - api-gateway:8080
+          - identity-service:8081
+          - hotel-service:8082
+          - guest-service:8083
+          - availability-service:8084
+          - booking-service:8085
+          - billing-service:8086
+          - notification-service:8087
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: '([^:]+):[0-9]+'
+        target_label: service
+        replacement: '$1'

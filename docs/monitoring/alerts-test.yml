@@ -1,0 +1,44 @@
+rule_files:
+  - hotel-75.yml
+evaluation_interval: 30s
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'probe_success{job="hotel-services",instance="http://booking-service:8085/actuator/health"}'
+        values: '1 0 0 0 0 0 1'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: HotelServiceDown
+        exp_alerts: []
+      - eval_time: 2m30s
+        alertname: HotelServiceDown
+        exp_alerts:
+          - exp_labels:
+              instance: http://booking-service:8085/actuator/health
+              job: hotel-services
+              severity: critical
+            exp_annotations:
+              summary: 'Health check thất bại liên tục 2 phút'
+              description: 'Kiểm tra http://booking-service:8085/actuator/health và log container tương ứng.'
+      - eval_time: 3m
+        alertname: HotelServiceDown
+        exp_alerts: []
+  - interval: 30s
+    input_series:
+      - series: 'up{job="hotel-spring",service="hotel-service",instance="hotel-service:8082"}'
+        values: '0 0 0 0 0 1'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: HotelMetricsUnavailable
+        exp_alerts:
+          - exp_labels:
+              instance: hotel-service:8082
+              service: hotel-service
+              job: hotel-spring
+              severity: warning
+            exp_annotations:
+              summary: 'Không thu thập được dữ liệu'
+              description: 'hotel-spring / hotel-service:8082'
+      - eval_time: 2m30s
+        alertname: HotelMetricsUnavailable
+        exp_alerts: []

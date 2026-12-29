@@ -42,6 +42,8 @@ class Routing {
                         "/api/auth/register",
                         "/api/auth/refresh")
                     .permitAll()
+                    .pathMatchers(org.springframework.http.HttpMethod.GET, "/actuator/prometheus")
+                    .permitAll()
                     .pathMatchers(org.springframework.http.HttpMethod.POST, "/api/payments/payos/webhook")
                     .permitAll()
                     .pathMatchers("/api/bookings/analytics/**", "/api/invoices/analytics/**",

@@ -37,6 +37,8 @@ public class Guard {
             r ->
                 r.dispatcherTypeMatchers(DispatcherType.ERROR)
                     .permitAll()
+                    .requestMatchers(org.springframework.http.HttpMethod.GET, "/actuator/prometheus")
+                    .permitAll()
                     .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/payments/payos/webhook")
                     .permitAll()
                     .requestMatchers(
