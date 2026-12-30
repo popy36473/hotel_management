@@ -73,6 +73,6 @@ FROM hotel-logs-*
 | SORT service ASC
 ```
 
-Trong chế độ KQL dùng `service: "billing-service" and level: "ERROR"` hoặc `correlation_id: "ID-thuc-te"`. Trường @timestamp lấy từ Docker. Trường correlation_id chỉ xuất hiện nếu ứng dụng ghi ID và dòng không bị che. Cấu hình này không sinh hay truyền ID giữa các service. Các log cũ vẫn tìm được với source là docker.
+Trong chế độ KQL dùng `service: "billing-service" and level: "ERROR"` hoặc `correlation_id: "ID-thuc-te"`. Trường @timestamp lấy từ Docker. Trường correlation_id chỉ xuất hiện nếu ứng dụng ghi ID và dòng không bị che. Gateway sinh ID cho mỗi request API và các service chuyển tiếp qua HTTP. Xem [demo truy vết lỗi 400](../docs/correlation-id.md). Các log cũ vẫn tìm được với source là docker.
 
 Bộ lọc che cả dòng nếu phát hiện từ khóa nhạy cảm. Vẫn phải tránh ghi thông tin riêng tư ngay trong ứng dụng. Nếu đích không sẵn sàng quá lâu, bộ đệm Docker và Fluent Bit có giới hạn nên có thể mất log. Theo dõi dung lượng đĩa vì chỉ mục không tự xóa log cũ.

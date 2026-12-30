@@ -22,6 +22,13 @@ class PrometheusTest {
   @MockitoBean ReactiveJwtDecoder decoder;
 
   @Test
+  void tracesSecurityFailuresButSkipsHealthChecks() {
+    client.get().uri("/api/bookings").exchange().expectStatus().isUnauthorized()
+        .expectHeader().value("X-Correlation-ID", java.util.UUID::fromString);
+    client.get().uri("/actuator/health").exchange().expectHeader().doesNotExist("X-Correlation-ID");
+  }
+
+  @Test
   void scrapeIsReadableAndOtherPathsStayProtected() {
     client.get().uri("/actuator/health").exchange().expectStatus().isOk();
     client.get().uri("/actuator/prometheus").exchange().expectStatus().isOk()
