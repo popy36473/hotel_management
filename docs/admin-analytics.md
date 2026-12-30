@@ -66,7 +66,7 @@ Mỗi service chỉ truy vấn dữ liệu của mình. Các truy vấn tổng h
 
 ## Khởi động local sau khi cập nhật
 
-Giữ Docker cho PostgreSQL, Kafka và Kafka UI. Chạy các ứng dụng Spring Boot qua IntelliJ theo thứ tự sau khi cần khởi động lại toàn bộ.
+Giữ Docker cho PostgreSQL và Kafka. Chạy các ứng dụng Spring Boot qua IntelliJ theo thứ tự sau khi cần khởi động lại toàn bộ.
 
 1. Eureka.
 2. Identity, Hotel, Guest và Availability.

@@ -22,7 +22,6 @@ Identity tạo tài khoản admin@gmail.com khi database chưa có ADMIN. Đổi
 | --- | --- | --- |
 | HOTEL_HTTP_BIND | 127.0.0.1 | Địa chỉ máy chủ nhận kết nối đến Nginx |
 | HOTEL_HTTP_PORT | 8180 | Cổng web trên máy chạy Docker |
-| HOTEL_KAFKA_UI_PORT | 8090 | Cổng giao diện Kafka chỉ đọc, luôn bind trên loopback |
 | HOTEL_PUBLIC_URL | http://127.0.0.1 với cổng web đã chọn | Địa chỉ frontend để Billing tạo URL quay về. Dùng HTTPS cho địa chỉ ngoài máy |
 | HOTEL_PAYOS_CLIENT_ID, HOTEL_PAYOS_API_KEY, HOTEL_PAYOS_CHECKSUM_KEY | Trống | Chỉ truyền cho Billing khi đã cấu hình riêng môi trường thanh toán |
 
@@ -46,7 +45,6 @@ Lần đầu Docker tải image nền, tải thư viện rồi tạo image. Nế
 | Website | http://127.0.0.1:8180 |
 | Phòng | http://127.0.0.1:8180/rooms |
 | API công khai | http://127.0.0.1:8180/api/rooms?page=0&size=1 |
-| Kafka UI | http://127.0.0.1:8090 |
 
 Mở trang phòng và tải lại. API phòng cần trả JSON. Database mới có thể chưa có phòng. Eureka có thể cần một lúc để cập nhật danh sách service. Nếu API vẫn lỗi sau khi hệ thống khởi động, xem `docker compose ps -a` và nhật ký của service liên quan, ví dụ `docker compose logs --tail=80 api-gateway hotel-service`. Che mọi thông tin nhạy cảm trước khi chia sẻ nhật ký.
 

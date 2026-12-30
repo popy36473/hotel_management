@@ -2,7 +2,7 @@
 
 ## Khi cập nhật local
 
-- Dùng IntelliJ cho cả chín ứng dụng. Chỉ chạy PostgreSQL, Kafka và Kafka UI trong Docker. Dùng cấu hình `.run/BillingApplication.run.xml` cho Billing. Frontend chạy bằng `npm run dev` trong `frontend`.
+- Dùng IntelliJ cho cả chín ứng dụng. Chỉ chạy PostgreSQL và Kafka trong Docker. Dùng cấu hình `.run/BillingApplication.run.xml` cho Billing. Frontend chạy bằng `npm run dev` trong `frontend`.
 - Cập nhật đồng bộ Billing, Booking, Hotel và Availability khi không có người đang nhận hoặc trả phòng. Hotel yêu cầu mã đơn khi tiếp nhận yêu cầu dọn nội bộ. Booking dùng API nội bộ mới của Billing. Flyway áp dụng V6 trên Hotel và V11 trên Billing khi khởi động.
 - Trước khi dùng với dữ liệu cũ, đối chiếu các hóa đơn đã khóa nhưng chưa tất toán. Booking sẽ tự tiếp tục các lượt trả phòng hợp lệ khi các dịch vụ sẵn sàng. Hóa đơn đã thu đủ nhưng chưa có yêu cầu trả phòng không được tự khóa.
 

@@ -8,7 +8,7 @@
 
 ## Mở bản mới mà vẫn giữ database đang có
 
-1. Dừng các ứng dụng Java cũ trong IntelliJ. Giữ Docker Desktop cùng PostgreSQL, Kafka, Kafka UI đang chạy. Giải nén vào một thư mục mới. Tránh chép đè source cũ vì các controller cũ sẽ còn lại và trùng route. Không xóa volume Docker.
+1. Dừng các ứng dụng Java cũ trong IntelliJ. Giữ Docker Desktop cùng PostgreSQL, Kafka đang chạy. Giải nén vào một thư mục mới. Tránh chép đè source cũ vì các controller cũ sẽ còn lại và trùng route. Không xóa volume Docker.
 2. Mở thư mục chứa settings.gradle bằng IntelliJ. Chọn JDK 21 và Gradle JVM 21, dùng Wrapper và chờ Gradle đồng bộ. Nếu IntelliJ gạch đỏ code do Lombok hoặc MapStruct, build bằng Gradle, reload project và kiểm tra annotation processing.
 3. Nếu ba container đã chạy từ bản Compose một file, sao chép riêng thư mục config/hotel-dev từ project cũ sang cùng vị trí trong project mới. Thư mục này chứa mật khẩu, không tải lên GitHub. Nếu bắt đầu mới, chạy `docker compose up -d --wait` ở gốc để tạo thư mục này. Compose giữ tên project hotel-dev và volume cũ. Không chạy thêm bản Compose thứ hai trên cùng cổng.
 4. Dùng Terminal PowerShell tại gốc. Chạy `.\gradlew.bat clean build`. Có thể chạy riêng `.\gradlew.bat :hotel-service:test --tests "*RoomServiceImplTest"` trước mà không cần khởi động service.
@@ -17,8 +17,8 @@
 Identity tạo `admin@gmail.com` với role ADMIN khi chưa có ADMIN, kể cả khi đã có CUSTOMER. Mật khẩu local mặc định là `12345678` nếu không đặt `HOTEL_ADMIN_PASSWORD`. Đổi mật khẩu bằng `PUT /api/auth/change-password` với Bearer token và hai trường `oldPassword`, `newPassword`. Khởi động lại không đặt lại mật khẩu. Nếu email đã thuộc tài khoản khác, Identity cảnh báo và giữ nguyên tài khoản đó.
 
 Khi triển khai production, bật profile `prod` và cấp `HOTEL_ADMIN_PASSWORD` qua môi trường chạy. Khi cần tạo ADMIN ngoài local, Identity dừng khởi động nếu thiếu mật khẩu, mật khẩu ngoài khoảng 8–64 ký tự hoặc trùng mật khẩu mặc định. JAR không chỉ định profile cũng áp dụng quy tắc này. Biến môi trường chỉ phục vụ khởi tạo lần đầu.
-6. Chạy 9 ứng dụng bằng IntelliJ. Chạy EurekaApplication trước, chờ cổng 8761 sẵn sàng, sau đó chạy IdentityApplication, HotelApplication, GuestApplication, AvailabilityApplication, BookingApplication, BillingApplication và NotificationApplication. Cuối cùng chạy GatewayApplication. Docker local chỉ chạy PostgreSQL, Kafka và Kafka UI. Nếu thấy H2, kiểm tra lại bước 3 và working directory.
-7. Mở http://localhost:8761 xem 8 client. Test qua http://localhost:8080 bằng Postman hoặc demo.http. Kafka UI ở http://localhost:8090. Khi đổi code một service, chỉ cần chạy lại service đó nếu không đổi hợp đồng liên service.
+6. Chạy 9 ứng dụng bằng IntelliJ. Chạy EurekaApplication trước, chờ cổng 8761 sẵn sàng, sau đó chạy IdentityApplication, HotelApplication, GuestApplication, AvailabilityApplication, BookingApplication, BillingApplication và NotificationApplication. Cuối cùng chạy GatewayApplication. Docker local chỉ chạy PostgreSQL và Kafka. Nếu thấy H2, kiểm tra lại bước 3 và working directory.
+7. Mở http://localhost:8761 xem 8 client. Test qua http://localhost:8080 bằng Postman hoặc demo.http. Khi đổi code một service, chỉ cần chạy lại service đó nếu không đổi hợp đồng liên service.
 8. Trong thư mục `frontend`, chạy `npm run dev` nếu Vite chưa chạy. Mở http://localhost:5173.
 
 ## Mở đúng file khi sửa chức năng
