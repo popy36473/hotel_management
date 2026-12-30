@@ -1,0 +1,10 @@
+server.host: 0.0.0.0
+server.name: hms-kibana
+elasticsearch.hosts: ["https://hms-elasticsearch:9200"]
+elasticsearch.ssl.certificateAuthorities: ["/usr/share/kibana/config/hotel-ca.crt"]
+elasticsearch.ssl.verificationMode: full
+elasticsearch.serviceAccountToken: "${HMS_KIBANA_TOKEN}"
+xpack.security.encryptionKey: "${HMS_SESSION_KEY}"
+xpack.encryptedSavedObjects.encryptionKey: "${HMS_OBJECTS_KEY}"
+xpack.reporting.encryptionKey: "${HMS_REPORT_KEY}"
+telemetry.enabled: false

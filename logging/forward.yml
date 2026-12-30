@@ -1,0 +1,25 @@
+# hms-forward-v1
+# Docker Engine gửi Forward tới Fluent Bit qua cổng loopback của máy chủ.
+x-forward: &forward
+  driver: fluentd
+  options:
+    fluentd-address: "127.0.0.1:24224"
+    fluentd-async: "true"
+    fluentd-buffer-limit: "1024"
+    fluentd-sub-second-precision: "true"
+    mode: non-blocking
+    max-buffer-size: "1m"
+    cache-max-size: "10m"
+    cache-max-file: "3"
+    tag: "hotel.{{.Name}}"
+
+services:
+  eureka-service: {logging: *forward}
+  api-gateway: {logging: *forward}
+  identity-service: {logging: *forward}
+  hotel-service: {logging: *forward}
+  guest-service: {logging: *forward}
+  availability-service: {logging: *forward}
+  booking-service: {logging: *forward}
+  billing-service: {logging: *forward}
+  notification-service: {logging: *forward}

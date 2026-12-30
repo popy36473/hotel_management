@@ -30,6 +30,10 @@ jobs:
         id: changes
         run: python3 .github/scripts/changes.py
 
+      - name: Kiểm tra Compose giám sát, thu log và cấu hình Forward
+        if: steps.changes.outputs.observability == 'true'
+        run: bash .github/scripts/check-observability.sh
+
       - name: 3. Cài JDK 21
         if: steps.changes.outputs.gradle != ''
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6

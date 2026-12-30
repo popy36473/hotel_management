@@ -1,0 +1,8 @@
+secrets/
+*.crt
+*.csr
+*.srl
+*.p12
+*.env
+forward-state/
+kibana76/

@@ -1,5 +1,7 @@
 # Hotel Management · Java 21 · Spring Boot · Gradle Multi-Module
 
+**Vận hành Docker** · [Prometheus và Grafana](monitoring/README.md) · [Fluent Bit, Elasticsearch và Kibana](logging/README.md). Các bộ cấu hình này triển khai riêng, không tự khởi động cùng ứng dụng.
+
 **Trước khi nâng cấp database có dữ liệu**, xem [hướng dẫn chuyển mã phòng và kiểm tra dữ liệu](docs/rooms.md).
 
 **Thanh toán cọc** dùng [payOS qua Billing Service](docs/payos.md). Cấu hình kênh thanh toán và webhook HTTPS trước khi cho khách sử dụng. Giao dịch trên kênh thật có thể chuyển tiền thật.

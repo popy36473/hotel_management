@@ -205,7 +205,14 @@ jobs:
           unset TOKEN
 
           compose() {
-            docker compose -p hotel-stack --env-file .env -f "$@"
+            local file="$1"
+            shift
+            local -a files=(-f "$file")
+            # Chỉ bật sau khi migrate.sh đã thử kết nối trên VPS.
+            if [[ -f docker-compose.override.yml ]] && grep -qx '# hms-forward-v1' docker-compose.override.yml; then
+              files+=(-f docker-compose.override.yml)
+            fi
+            docker compose -p hotel-stack --env-file .env "${files[@]}" "$@"
           }
 
           # Compose giữ nguyên container có cấu hình và image không đổi.

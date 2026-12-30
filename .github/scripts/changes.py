@@ -41,6 +41,7 @@ def changed_files():
 def select(paths):
     tasks, images = set(), set()
     frontend = compose = False
+    observability = paths is None
 
     def build(modules):
         tasks.update(f":{m}:build" for m in modules)
@@ -48,6 +49,13 @@ def select(paths):
 
     for path in paths or []:
         module, _, file = path.partition("/")
+        if module in {"monitoring", "logging"} or path.startswith("docs/monitoring/") or path in {
+            "docker-compose.yml", ".github/scripts/check-observability.sh", ".github/scripts/changes.py",
+            ".github/workflows/ci.yml", ".github/workflows/cd.yml",
+        }:
+            observability = True
+        if module in {"monitoring", "logging"}:
+            continue
         # Các file vận hành và tài liệu không được đóng gói vào image.
         if path == ".github/scripts/postgres.py":
             compose = True
@@ -114,6 +122,7 @@ def select(paths):
         "frontend": frontend,
         "compose": compose or bool(images & database_services),
         "images": sorted(images),
+        "observability": observability or paths is None,
     }
 
 

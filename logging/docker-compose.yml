@@ -1,0 +1,74 @@
+# Máy mới dùng setup.sh. Trên VPS đang chạy chỉ dùng migrate.sh.
+name: hotel-efk
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.6.0
+    container_name: hms-elasticsearch
+    restart: unless-stopped
+    mem_limit: 1g
+    environment:
+      cluster.name: hotel-logs
+      discovery.type: single-node
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+      ELASTIC_PASSWORD_FILE: /run/secrets/elastic_password
+      xpack.security.enabled: "true"
+      xpack.security.autoconfiguration.enabled: "false"
+      xpack.security.http.ssl.enabled: "true"
+      xpack.security.http.ssl.key: certs/http.key
+      xpack.security.http.ssl.certificate: certs/http.crt
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+      - ${HOME}/logging/secrets/elastic_password:/run/secrets/elastic_password:ro
+      - ${HOME}/logging/secrets/http.key:/usr/share/elasticsearch/config/certs/http.key:ro
+      - ${HOME}/logging/secrets/http.crt:/usr/share/elasticsearch/config/certs/http.crt:ro
+      - ${HOME}/logging/fluent-bit/http_ca.crt:/usr/share/elasticsearch/config/certs/http_ca.crt:ro
+    networks: [logging]
+
+  fluent-bit:
+    image: cr.fluentbit.io/fluent/fluent-bit:5.2.2
+    container_name: hms-forward
+    restart: unless-stopped
+    mem_limit: 64m
+    cpus: "0.30"
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:24224:24224"
+    env_file:
+      - path: ${HOME}/logging/secrets/fluent-bit.env
+        required: false
+    entrypoint: ["/fluent-bit/bin/fluent-bit"]
+    command: ["-c", "/cfg/fluent-bit.conf"]
+    volumes:
+      - ./fluent-bit/fluent-bit.conf:/cfg/fluent-bit.conf:ro
+      - ./fluent-bit/hotel.lua:/cfg/hotel.lua:ro
+      - ${HOME}/logging/fluent-bit/http_ca.crt:/cfg/http_ca.crt:ro
+      - ${HOME}/logging/forward-state:/state
+    networks: [logging]
+    logging:
+      driver: json-file
+      options: {max-size: "2m", max-file: "2"}
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:9.6.0
+    container_name: hms-kibana
+    restart: "no"
+    mem_limit: 1088m
+    cpus: "0.80"
+    ports: ["127.0.0.1:5601:5601"]
+    env_file:
+      - path: ${HOME}/logging/secrets/kibana.env
+        required: false
+    volumes:
+      - ./kibana/kibana.yml:/usr/share/kibana/config/kibana.yml:ro
+      - ${HOME}/logging/fluent-bit/http_ca.crt:/usr/share/kibana/config/hotel-ca.crt:ro
+      - kibana_data:/usr/share/kibana/data
+    networks: [logging]
+networks:
+  logging:
+    external: true
+    name: hotel-logging_logging
+volumes:
+  es_data:
+  kibana_data:
